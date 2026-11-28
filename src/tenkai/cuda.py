@@ -144,7 +144,12 @@ def generate_centers_kernel(
 
 
 def sphere_batch_collision(
-    spheres: Sequence[Sphere], start: int, *, ground: bool, specialize_types: bool = False
+    spheres: Sequence[Sphere],
+    start: int,
+    *,
+    ground: bool,
+    specialize_types: bool = False,
+    bound: str | None = None,
 ) -> str:
     source: list[str] = []
 
@@ -175,6 +180,11 @@ def sphere_batch_collision(
                 f"        const tenkai_f32::{primitive}& obstacle = "
                 f"scene.{field}[environment.{field}.offset + i];\n"
             )
+            # One nearby obstacle passes the scene-wide bound test; skip the far ones.
+            if bound is not None:
+                source.append(
+                    f"        if (!tenkai_f32::may_intersect(obstacle, {bound})) continue;\n"
+                )
 
         for index, sphere in enumerate(spheres, start):
             source.append(
@@ -304,6 +314,7 @@ def link_collision_body(
                     start,
                     ground=emitter.options.ground,
                     specialize_types=mode.typed_counts,
+                    bound="enclosing" if bound is not None else None,
                 )
                 text += mode.lane_exit
                 if bound is None:
