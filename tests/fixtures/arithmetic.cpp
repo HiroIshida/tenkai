@@ -45,6 +45,26 @@ private:
 };
 #endif
 
+__device__ bool cylinder_boundaries() {
+    const sdf::Pose identity = {{0,0,0}, {1,0,0,0,1,0,0,0,1}};
+    for (int exponent = -120; exponent <= 120; exponent += 6) {
+        const Scalar scale = ldexpf(1.F, exponent);
+        const sdf::Cylinder cylinder = {identity, scale, 4*scale};
+        for (int x = 0; x < 7; ++x) {
+            const sdf::Vec3 point = {Scalar(x)*scale, scale/4, Scalar(8-x)*scale};
+            const Scalar distance = sdf::distance(cylinder, point);
+            const Scalar contact = fmaxf(distance, 0.F);
+            if (!isfinite(contact)) continue;
+            const Scalar radii[] = {0.F, contact, nextafterf(contact, INFINITY),
+                                   fmaxf(nextafterf(contact, -INFINITY), 0.F)};
+            for (Scalar radius : radii)
+                if (sdf::intersects(cylinder, point, radius) != (distance <= radius))
+                    return false;
+        }
+    }
+    return true;
+}
+
 __global__ void check_grouped_collisions(const Scalar* configurations, const Scalar* centers,
                                        unsigned char* results, size_t count) {
     const size_t batch = blockIdx.x * blockDim.x + threadIdx.x;
@@ -54,7 +74,7 @@ __global__ void check_grouped_collisions(const Scalar* configurations, const Sca
     const sdf::Ground ground = {100};
     const sdf::Environment environment = {{0,0},{0,1},{0,0}};
 
-    bool valid = true;
+    bool valid = cylinder_boundaries();
     // Isolated probes prevent an earlier hit from hiding a skipped sphere.
     for (size_t i = 0; i < sphere_count; ++i) {
         for (Scalar factor : {0.5f, 1.5f}) {
