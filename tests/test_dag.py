@@ -40,9 +40,9 @@ def test_schedules_keep_output_order_and_omit_dead_work(
     yx = dag.add(y, x)
     outputs = [yx, dead, dag.mul(xy, yx), dag.sub(x, y), xy, yx]
     optimized, ids = dag.optimize(outputs, mode)
-    order = schedule(optimized, ids, budget, [ids[:3], ids[3:]])
+    order = schedule(optimized, ids, budget)
     assert execute(optimized, order, [2, 3]) == [5, 0, 25, -1, 5, 5]
-    assert order == schedule(optimized, ids, budget, [ids[:3], ids[3:]])
+    assert order == schedule(optimized, ids, budget)
 
 
 def test_live_budget_finishes_outputs_early() -> None:
