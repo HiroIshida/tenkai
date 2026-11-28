@@ -35,35 +35,29 @@ inline hipError_t cudaGetDeviceProperties(hipDeviceProp_t* properties,
   return error;
 }
 
-// HIP requires 64-bit masks even on wave32; widening is valid only with that
-// restriction.
-__device__ inline void __syncwarp(unsigned mask) {
-  __syncwarp(static_cast<unsigned long long>(mask));
+// Wave32 executes participating lanes together; HIP's masked overloads add
+// runtime mask validation to every collective.
+__device__ inline void __syncwarp(unsigned) {
+  __syncwarp();
 }
 
 __device__ inline int __any_sync(unsigned mask, int predicate) {
-  return __any_sync(static_cast<unsigned long long>(mask), predicate);
+  return (static_cast<unsigned>(__ballot(predicate)) & mask) != 0;
 }
 
 __device__ inline unsigned __ballot_sync(unsigned mask, int predicate) {
-  return static_cast<unsigned>(
-      __ballot_sync(static_cast<unsigned long long>(mask), predicate));
+  return static_cast<unsigned>(__ballot(predicate)) & mask;
 }
 
 template <typename T>
-__device__ inline T __shfl_sync(unsigned mask,
-                                T value,
-                                int source,
-                                int width = 32) {
-  return __shfl_sync(static_cast<unsigned long long>(mask), value, source,
-                     width);
+__device__ inline T __shfl_sync(unsigned, T value, int source, int width = 32) {
+  return __shfl(value, source, width);
 }
 
 template <typename T>
-__device__ inline T __shfl_down_sync(unsigned mask,
+__device__ inline T __shfl_down_sync(unsigned,
                                      T value,
                                      unsigned delta,
                                      int width = 32) {
-  return __shfl_down_sync(static_cast<unsigned long long>(mask), value, delta,
-                          width);
+  return __shfl_down(value, delta, width);
 }

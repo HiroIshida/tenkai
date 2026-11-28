@@ -113,6 +113,11 @@ def run_planner_fixture(
     run([str(binary)])
 
 
+@pytest.mark.gpu
+def test_warp_collectives(tmp_path: Path, gpu_backend: Backend, gpu_arch: str) -> None:
+    run_planner_fixture(tmp_path, gpu_backend, gpu_arch, "warp.cu")
+
+
 def self_collision_sources(directory: Path, options: Options, members: int, controls: int) -> None:
     robot = '<robot name="self"><link name="root"/>'
     parent = "root"
