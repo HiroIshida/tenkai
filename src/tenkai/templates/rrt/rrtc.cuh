@@ -6,6 +6,7 @@
 
 #include "common.cuh"
 #include "generated_model.cuh"
+#include "path_batch.cuh"
 #include "types.hpp"
 
 namespace tenkai_f32 {
@@ -93,7 +94,6 @@ __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
                                             uint32_t* all_parents,
                                             RrtTree* all_trees,
                                             uint32_t* all_paths,
-                                            tenkai::RrtResult* results,
                                             RrtcState& state,
                                             const RrtPreparation* preparation) {
   using namespace tenkai_f32;
@@ -261,10 +261,6 @@ __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
     }
     __syncwarp();
   }
-
-  if (lane == 0) {
-    results[id] = result;
-  }
 }
 
 }  // namespace tenkai_f32
@@ -313,8 +309,12 @@ __global__ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks) void tenkai_rrtc(
     uint32_t* all_paths,
     tenkai::RrtResult* results,
     const tenkai_f32::RrtPreparation* preparation,
-    uint32_t* next_problem) {
-  __shared__ tenkai_f32::RrtcState states[4];
+    uint32_t* next_problem,
+    tenkai_f32::PathOutput paths,
+    tenkai::ShortcutConfig shortcut) {
+  using namespace tenkai_f32;
+  __shared__ RrtcState states[4];
+  __shared__ ShortcutState shortcuts[4];
   auto& state = states[threadIdx.x / 32];
 
   // A finished plan must not strand its warp behind another plan in the block.
@@ -328,9 +328,20 @@ __global__ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks) void tenkai_rrtc(
       return;
     }
 
-    tenkai_f32::rrtc_search<Types>(problems, id, space, scene, config,
-                                   all_nodes, all_parents, all_trees, all_paths,
-                                   results, state, preparation);
+    rrtc_search<Types>(problems, id, space, scene, config, all_nodes,
+                       all_parents, all_trees, all_paths, state, preparation);
+    __syncwarp();
+
+    const uint32_t length =
+        emit_path(paths, id, problems[id],
+                  all_nodes + id * config.max_nodes * rrt_dimension,
+                  all_paths + id * config.max_nodes, state.result.path_length,
+                  space, scene, shortcut, shortcuts[threadIdx.x / 32]);
+    if (threadIdx.x % 32 == 0) {
+      tenkai::RrtResult result = state.result;
+      result.path_length = length;
+      results[id] = result;
+    }
     __syncwarp();
   }
 }

@@ -38,7 +38,8 @@ class RrtPlanner {
         paths_(storage_product(problem_count, config.max_nodes)),
         results_(problem_count),
         preparation_(problem_count),
-        next_problem_(1) {
+        next_problem_(1),
+        path_batch_(problem_count, config.max_nodes) {
     // Without host ranges, borrowed device scenes must use the generic kernel.
     if (host_environments) {
       for (size_t i = 0; i < environment_count; ++i) {
@@ -61,23 +62,28 @@ class RrtPlanner {
     solved_ = false;
     problems_.upload(problems.data(), problems.size());
 
-    tenkai_rrtc_prepare<<<
-        static_cast<unsigned int>((problem_count_ - 1) / 128 + 1), 128>>>(
-        problems_.data(), problem_count_, space_, scene_, preparation_.data(),
-        next_problem_.data());
-    cuda_check(cudaGetLastError(), "prepare RRT-Connect problems");
-
-    if ((types & ~rrt_specialized_types) == 0) {
-      launch_search<rrt_specialized_types>();
-    } else {
-      launch_search<AllTypes>();
-    }
-    cuda_check(cudaGetLastError(), "launch RRT-Connect");
-
+    // Searches are deterministic, so a batch whose paths overflow the output
+    // is solved again unchanged.
     std::vector<tenkai::RrtResult> result(problem_count_);
-    results_.download(result.data(), result.size());
-    path_batch_.build(problems, result, nodes_.data(), paths_.data(),
-                      config_.max_nodes, shortcut, space_, scene_);
+    do {
+      tenkai_rrtc_prepare<<<
+          static_cast<unsigned int>((problem_count_ - 1) / 128 + 1), 128>>>(
+          problems_.data(), problem_count_, space_, scene_, preparation_.data(),
+          next_problem_.data());
+      cuda_check(cudaGetLastError(), "prepare RRT-Connect problems");
+
+      const PathOutput output = path_batch_.output(shortcut);
+      const tenkai::ShortcutConfig settings =
+          shortcut ? *shortcut : tenkai::ShortcutConfig{};
+      if ((types & ~rrt_specialized_types) == 0) {
+        launch_search<rrt_specialized_types>(output, settings);
+      } else {
+        launch_search<AllTypes>(output, settings);
+      }
+      cuda_check(cudaGetLastError(), "launch RRT-Connect");
+      results_.download(result.data(), result.size());
+    } while (!path_batch_.finish(result));
+
     solved_ = true;
     return result;
   }
@@ -108,12 +114,14 @@ class RrtPlanner {
   }
 
   template <unsigned Types>
-  void launch_search() {
+  void launch_search(const PathOutput& output,
+                     const tenkai::ShortcutConfig& shortcut) {
     tenkai_rrtc<Types>
         <<<static_cast<unsigned int>((problem_count_ - 1) / 4 + 1), 128>>>(
             problems_.data(), problem_count_, space_, scene_, config_,
             nodes_.data(), parents_.data(), trees_.data(), paths_.data(),
-            results_.data(), preparation_.data(), next_problem_.data());
+            results_.data(), preparation_.data(), next_problem_.data(), output,
+            shortcut);
   }
 
   static tenkai::RrtConfig checked_config(const tenkai::RrtConfig& config,
