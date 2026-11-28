@@ -80,10 +80,18 @@ class RRTBuild:
         *,
         config: RRTConfig = RRTConfig(),
         problem_count: int = 1,
+        batch_size: int | None = None,
         resolution: float = 0.05,
     ) -> "Planner":
-        """Allocate a planner; close it explicitly or use it as a context manager."""
-        return Planner(self.library, self.model, config, problem_count, geometry, resolution)
+        """Allocate a planner; close it explicitly or use it as a context manager.
+
+        batch_size bounds how many problems are searched at once, and with it the GPU
+        search memory; a worker that finishes takes the next problem. None searches
+        every problem at once.
+        """
+        return Planner(
+            self.library, self.model, config, problem_count, geometry, resolution, batch_size
+        )
 
 
 def build_rrt(
@@ -214,6 +222,7 @@ def _configure_library(library: ct.CDLL) -> None:
         pointer_to(RRT_CONFIG),
         ct.c_uint32,
         ct.c_uint32,
+        ct.c_uint32,
         pointer_to(ENVIRONMENT),
         pointer_to(BOX),
         ct.c_uint32,
@@ -276,8 +285,11 @@ class Planner:
         problem_count: int,
         geometry: Geometry,
         resolution: float,
+        batch_size: int | None = None,
     ) -> None:
         check_count(problem_count, "problem_count")
+        if batch_size is not None:
+            check_count(batch_size, "batch_size")
         scene = pack_geometry(geometry, ground=model["ground"])
 
         self.problem_count = problem_count
@@ -298,6 +310,7 @@ class Planner:
         status = self.library.rrtc_create_scene(
             pack_struct(RRT_CONFIG, **asdict(config)),
             problem_count,
+            min(problem_count, batch_size or problem_count),
             self.environment_count,
             scene.environments,
             scene.boxes,

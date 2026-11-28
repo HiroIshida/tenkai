@@ -593,3 +593,20 @@ def test_union_specialization_matches_generic_paths(
                         path[:, ::-1], [environment_ids[index]] * len(path)
                     ).any()
             assert any(item["status"] == "success" for item in result)
+
+
+@pytest.mark.gpu
+def test_batch_size_does_not_change_results(compiled: RRTBuild) -> None:
+    count = 37
+    rng = np.random.default_rng(0)
+    points = rng.uniform(-0.9, 0.9, (2, count, 2))
+    inputs = (*points, np.arange(count) % 2, np.arange(count))
+    solved = []
+    for batch_size in (None, 5):
+        with compiled.planner(
+            [[], [sdf.Sphere((0, 0, 0), 0.3)]], problem_count=count, batch_size=batch_size
+        ) as planner:
+            results = planner.solve(*inputs, shortcut=ShortcutConfig())
+            solved.append((results, [path.tolist() for path in planner.paths()]))
+    assert solved[0] == solved[1]
+

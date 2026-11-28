@@ -1,6 +1,8 @@
 #ifndef tenkai_f32_RRT_PLANNER_INCLUDED
 #define tenkai_f32_RRT_PLANNER_INCLUDED
 #include <cuda_runtime.h>
+
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
@@ -13,8 +15,9 @@
 #include "types.hpp"
 
 namespace tenkai_f32 {
-// Scene buffers are borrowed and must outlive the planner. All search storage
-// is reused across solves; a new solve invalidates the previous tree/path.
+// Scene buffers are borrowed and must outlive the planner. Each of
+// worker_count warps (default: one per problem) reuses its search storage for
+// the next problem; a new solve invalidates the previous paths.
 // With host ranges supplied, each environment's set of types must stay fixed.
 class RrtPlanner {
  public:
@@ -23,19 +26,25 @@ class RrtPlanner {
              Scene scene,
              size_t environment_count,
              size_t problem_count,
-             const Environment* host_environments = nullptr)
-      : config_(
-            checked_config(config, space, environment_count, problem_count)),
-        space_(space),
+             const Environment* host_environments = nullptr,
+             size_t worker_count = 0)
+      : space_(space),
         scene_(scene),
         problem_count_(problem_count),
+        worker_count_(worker_count ? std::min(worker_count, problem_count)
+                                   : problem_count),
+        config_(checked_config(config,
+                               space,
+                               environment_count,
+                               problem_count,
+                               worker_count_)),
         environment_types_(environment_count, AllTypes),
         problems_(problem_count),
-        nodes_(storage_product(storage_product(problem_count, config.max_nodes),
+        nodes_(storage_product(storage_product(worker_count_, config.max_nodes),
                                rrt_dimension)),
-        parents_(storage_product(problem_count, config.max_nodes)),
-        trees_(storage_product(problem_count, config.max_nodes)),
-        paths_(storage_product(problem_count, config.max_nodes)),
+        parents_(storage_product(worker_count_, config.max_nodes)),
+        trees_(storage_product(worker_count_, config.max_nodes)),
+        paths_(storage_product(worker_count_, config.max_nodes)),
         results_(problem_count),
         preparation_(problem_count),
         next_problem_(1),
@@ -117,17 +126,18 @@ class RrtPlanner {
   void launch_search(const PathOutput& output,
                      const tenkai::ShortcutConfig& shortcut) {
     tenkai_rrtc<Types>
-        <<<static_cast<unsigned int>((problem_count_ - 1) / 4 + 1), 128>>>(
-            problems_.data(), problem_count_, space_, scene_, config_,
-            nodes_.data(), parents_.data(), trees_.data(), paths_.data(),
-            results_.data(), preparation_.data(), next_problem_.data(), output,
-            shortcut);
+        <<<static_cast<unsigned int>((worker_count_ - 1) / 4 + 1), 128>>>(
+            problems_.data(), problem_count_, worker_count_, space_, scene_,
+            config_, nodes_.data(), parents_.data(), trees_.data(),
+            paths_.data(), results_.data(), preparation_.data(),
+            next_problem_.data(), output, shortcut);
   }
 
   static tenkai::RrtConfig checked_config(const tenkai::RrtConfig& config,
                                           const RrtSpace& space,
                                           size_t environments,
-                                          size_t problems) {
+                                          size_t problems,
+                                          size_t workers) {
     if (!environments || !problems) {
       throw std::invalid_argument("invalid RRT execution dimensions");
     }
@@ -145,7 +155,7 @@ class RrtPlanner {
       cudaFuncAttributes attributes;
       cuda_check(cudaFuncGetAttributes(&attributes, kernels[i]),
                  "get RRT kernel attributes");
-      if (problems > size_t(properties.maxGridSize[0]) ||
+      if (workers > size_t(properties.maxGridSize[0]) ||
           attributes.maxThreadsPerBlock < 128) {
         throw std::invalid_argument("RRT launch exceeds device/kernel limits");
       }
@@ -162,10 +172,11 @@ class RrtPlanner {
     return config;
   }
 
-  tenkai::RrtConfig config_;
   RrtSpace space_;
   Scene scene_;
   size_t problem_count_;
+  size_t worker_count_;
+  tenkai::RrtConfig config_;
   std::vector<unsigned> environment_types_;
   bool solved_ = false;
 
