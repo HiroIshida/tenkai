@@ -156,23 +156,8 @@ def schedule(
     dag: Dag,
     outputs: Sequence[NodeId],
     live_budget: int | None = None,
-    groups: Sequence[Sequence[NodeId]] | None = None,
 ) -> Schedule:
     if live_budget is not None and live_budget < 0:
         raise ValueError("live budget must be nonnegative")
 
-    order = Scheduler(dag, outputs).run(live_budget)
-    if groups is None:
-        return order
-
-    scheduler = Scheduler(dag, outputs)
-    for group in groups:
-        needed = dag.required_nodes(group)
-        for step in order.steps:
-            if not isinstance(step, Evaluate):
-                continue
-            if needed[step.node] and not scheduler.defined[step.node]:
-                scheduler.evaluate(step.node)
-        scheduler.store_ready_outputs(scheduler.next_output + len(group))
-
-    return scheduler.finish()
+    return Scheduler(dag, outputs).run(live_budget)
