@@ -84,8 +84,8 @@
     "sha256": {
       "fk.cuh": "af84f87fd1354dd08f68cd5c8b8beb9ee942327f1e1c2086166129f047af4285",
       "centers.cuh": "45d29e5eed254cac0cbdf9428c444cd58bad366da0a62d754d051428a21c70d0",
-      "collision.cuh": "a9f9f33a5fc740fddd927f5cca62699b4073f8eb616acb3a6e39983e4e1da1b9",
-      "collision_function.cuh": "bd260e210aeaa1e4c5cd295ddacc8facee072a96be6f81cff5a28eaa2f376481",
+      "collision.cuh": "bea2150707e6e76971f0c7e5ce432bffda1a7f14986c4653644ed829a75c9ef0",
+      "collision_function.cuh": "95269b43abefaefa9595f26ff94be948eafd81b642cbe13759963bceb48c0db9",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -96,7 +96,7 @@
       "rrt/common.cuh": "434079324cab2501d29d2da5ad841e39a447e9c9c9f51bf24fa334db50261647",
       "rrt/generated_model.cuh": "4cc614349741c0324a17f8b343b06d506460a1b1f479c3158c9464222070bf33",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -186,8 +186,8 @@
     "sha256": {
       "fk.cuh": "b7f985b815d450037d56788f3b6fd0b2c0d654ba518a38a586d197329f127dd6",
       "centers.cuh": "5e781f591072c06b8e8e2af6b9e08a0bc450a782e1fd584e0a1e656d68f14bf4",
-      "collision.cuh": "7875ca63fd3786b2965bdc68d340b632e25fde4c20d811e36e8268124d53aae4",
-      "collision_function.cuh": "1a2abc644969d5c315ddfe22741c331dada57c71df617ff66d2d0260925431dd",
+      "collision.cuh": "47dbec609c7bcea08c6d80cc0262f9aae77004f6e9d810c8a451e16192673789",
+      "collision_function.cuh": "c01c28154152bc924ceb23bc7122ab1b2083d75b50de876ef96a903cc5337c0d",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -198,7 +198,7 @@
       "rrt/common.cuh": "434079324cab2501d29d2da5ad841e39a447e9c9c9f51bf24fa334db50261647",
       "rrt/generated_model.cuh": "ec7d507e4f356f575115569a990988e3b285bc514eefba089e3591574f3be4f6",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -288,8 +288,8 @@
     "sha256": {
       "fk.cuh": "6a85d0828981f30258d83d0e0b7eb98ed09af999931fe8a51ee6c0feac03028e",
       "centers.cuh": "e79067e588921e732be28b8262f3a440b5f8ac34b66bfa1349c8656a8d9d85ac",
-      "collision.cuh": "bb39690dc34ebb6e5de3dc7ef154a62d8456e487f19b95990471ed0dd04ed720",
-      "collision_function.cuh": "3535af8b9979b4aee0b96135e699c403eceb6ff2b2511628cb1d418a58635e42",
+      "collision.cuh": "047b7cde15578b55fb3753e80bf921343d85bb74f738116f2461fc9efd0bc8c4",
+      "collision_function.cuh": "8179a73fed85cc85217334222b0026ddf71826f5657e20cbc31c839421514c3e",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -300,7 +300,7 @@
       "rrt/common.cuh": "434079324cab2501d29d2da5ad841e39a447e9c9c9f51bf24fa334db50261647",
       "rrt/generated_model.cuh": "f6ab9cec8f5e8975f8465ac409c6e9688abc11d27a05a6727c64f704a84f06b6",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -390,8 +390,8 @@
     "sha256": {
       "fk.cuh": "e7f084db68e361c375fa6ba0aeaeb510872081cd958188d09f56d72ab4a9a93a",
       "centers.cuh": "528fc083f10c80ac6f1225fb5f11db84120689bf4dbc87c5076ee4f2f6545f21",
-      "collision.cuh": "6cf07cbcaeaf1694052f3facd022e0911f86a4965854e9c231b71871462b6a69",
-      "collision_function.cuh": "79ebc43f995b4596dc38af4bfb1fc9f3f9e5658ce9f4232cff1345ce746cac13",
+      "collision.cuh": "c9f23be3f2bc8574f13083fe7ee7f062350c5f0a7edee803e71307ad29ef7193",
+      "collision_function.cuh": "a5b8f1d8ab294560a09ef8bdee77c41ab68ae0a00381342849d5c33ca6c73d9d",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -402,7 +402,7 @@
       "rrt/common.cuh": "434079324cab2501d29d2da5ad841e39a447e9c9c9f51bf24fa334db50261647",
       "rrt/generated_model.cuh": "659aa7dc853877d4d7246d824cb2d2c9beefd3206037d97c3244625232a148b8",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -492,8 +492,8 @@
     "sha256": {
       "fk.cuh": "ad2fda7092c88855d1d7c60501b7e7346efe4766595beeffaf7914b6920cd866",
       "centers.cuh": "08c1c37101435db828ba2f480010f8e5193bb0fd12bf8687a39fe2f441b5b431",
-      "collision.cuh": "6f0880142cd99c8f766baa26e961531a7e3bfbc2c1dc4754f990fd151275cb91",
-      "collision_function.cuh": "6244eead81dd93e6fa1f8b096e5edb919bc0d66219a713219f247513eb1a2d2c",
+      "collision.cuh": "7f4895c87b2a2bc0cfb755721162c13ff5618a2e81c1e9ca925d9d5fa7605c27",
+      "collision_function.cuh": "ca94768ebd74da5285a4649d21bc3ee01e47b8cc15e112c284efe34166885e66",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -504,7 +504,7 @@
       "rrt/common.cuh": "434079324cab2501d29d2da5ad841e39a447e9c9c9f51bf24fa334db50261647",
       "rrt/generated_model.cuh": "3af1009a62fce5b2c3ee34870f58adcb2a6008d68ec96dd13425f4e84a7b88a9",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -594,8 +594,8 @@
     "sha256": {
       "fk.cuh": "9869c88d17bb77e0c213848692f8dad09dae668474269d049813bd7cd14c16ba",
       "centers.cuh": "8a1f09b29b867e450c36b55da70bd49a04c9bf802989fa8078f19f8b3242a0ab",
-      "collision.cuh": "f528cc162d822d607d6ea1d741f1834e17ede83911e621dca2a7a8b11cb4e35f",
-      "collision_function.cuh": "483594870c52cb9e8bc69c50ded67ed7d08f4af1c6c2615e9474de031f78637a",
+      "collision.cuh": "a2735f2168a49c399a28dc23e45909dcc85a7c6e3772a96f4ec8fd01819f3d09",
+      "collision_function.cuh": "5640e052aa006673cc66f388650f3ad475db92cd6b05aa243e76aa2d350631ba",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -606,7 +606,7 @@
       "rrt/common.cuh": "434079324cab2501d29d2da5ad841e39a447e9c9c9f51bf24fa334db50261647",
       "rrt/generated_model.cuh": "687df18feb4abbc15c999bec62cf670891829a06344309e832fc5f7bb13977ab",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -696,8 +696,8 @@
     "sha256": {
       "fk.cuh": "24278d155c9d51b023a4b1d295d3b7ed28f76988575976c23ad44fabff50ee04",
       "centers.cuh": "2608ab0795b7835ecc8b7c1549993d6ae3cbce2f83b8450494b91318330e82fc",
-      "collision.cuh": "566c3cf3a5112863a6d8d2c6ee3355126f1a7308897a46cf92408bb85996e745",
-      "collision_function.cuh": "b87d11ff6ee0e3c06a54785c83e8c21438ae08876a886ab3653e097dca944ff5",
+      "collision.cuh": "4d00d650bd0fe713205cfd3989c3aeb6464dcc7547997da1fdfa7c0cbcac076e",
+      "collision_function.cuh": "e7693586c3348e0c12880fd8fde53c0d9ad11355d658153509a942fad169862e",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -708,7 +708,7 @@
       "rrt/common.cuh": "434079324cab2501d29d2da5ad841e39a447e9c9c9f51bf24fa334db50261647",
       "rrt/generated_model.cuh": "57255411cf4b7142501102313aecf69ef0d5ab72696e77759aef097fa84a0316",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -798,8 +798,8 @@
     "sha256": {
       "fk.cuh": "17c383657404509187df5e28568489c83eda80e26726ad32f93f13ba467e3657",
       "centers.cuh": "41cb846a22614ebc50ccbbd13d80cb884a1436951926268b87bb240bb7435447",
-      "collision.cuh": "a4e348b014d01d8dd060eed54fdb921fb055e8a0fbe004587e6d91ca1f1b890c",
-      "collision_function.cuh": "93fe6447b4557514d61ca59a0b04c51ce8ea8835cdf90fb1b8585cb5799b270b",
+      "collision.cuh": "5af20af719a4955550981e4c599fd369fabc1b64a2c1ca9fa139ae7edf02fff7",
+      "collision_function.cuh": "a202726703cf5e127fef1c21e769c0a331fa05324cbe68ee3124fd1fce4308d9",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -810,7 +810,7 @@
       "rrt/common.cuh": "434079324cab2501d29d2da5ad841e39a447e9c9c9f51bf24fa334db50261647",
       "rrt/generated_model.cuh": "7f61d14fa59e4bcfca941bae22f75000dbcdf4567850165c15b9dc02585a70f5",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -900,8 +900,8 @@
     "sha256": {
       "fk.cuh": "8ffbd756f7f2b8822db289fab5bfff35b3f19f3be305b88872e00e6a9d72e215",
       "centers.cuh": "9e78bfe2368f5ea00e375229e49861a5ede94dac71b727cc434a48358243132e",
-      "collision.cuh": "045d1aa716260e8af051ff67bf93cf469845f8177cbbfd84c13a77e25a60e5f6",
-      "collision_function.cuh": "72d60c16d0d1b684a6d7d9c208541d32b1f1440fa74c55665b089d9809cc1a04",
+      "collision.cuh": "37b9d5c576e6e92fac44de3905daecc0a97faa0d9a0ac57122594e9008b168cf",
+      "collision_function.cuh": "f1eff403e4a09442355ac46dc9568f800886b76520d4fb832679b7992f20056c",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -912,7 +912,7 @@
       "rrt/common.cuh": "434079324cab2501d29d2da5ad841e39a447e9c9c9f51bf24fa334db50261647",
       "rrt/generated_model.cuh": "17a1e31278223b1c59ded133347c887ad17fb2adc11f908744f8573bb0e7a951",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -955,8 +955,8 @@
     "sha256": {
       "fk.cuh": "48e6c6fa77e1dc9de85ca5c8d220ef0f33384f20bf7fd2e030e1c0b7c52a9f7a",
       "centers.cuh": "7fb14a4099bb7f9363f5fac9313140dfc57167d47a7383076c88d95b89372743",
-      "collision.cuh": "e37c26cb13fe2ad730bba53c8724fb83f670c34a71dea07d6b11af79b3caa3f8",
-      "collision_function.cuh": "3cec183a3c62959a6c3c68d4da70e53852bf6c844a11efe82e3ec0aad05b8ec0",
+      "collision.cuh": "2f1f7c9adc97c0da69305f83a25b600bce273faa53c11eda32a463e19eda9fdb",
+      "collision_function.cuh": "70f7ccdd4c719a6a59ca634bdec51de6281605113df9af0f377c6ffa0f8a31be",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -967,7 +967,7 @@
       "rrt/common.cuh": "7eddf11c5e202c112f8c64b3a2c04a7eb6ca62fbb018b770c1182bbcb75ce75d",
       "rrt/generated_model.cuh": "813b001d2288af1f39defaded30a2156e82cc664389572909b725a1da66d04b3",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1010,8 +1010,8 @@
     "sha256": {
       "fk.cuh": "7983a9fb04d901f0cc0eec08153dd9d1c889f2cdaae6bee9418a45522732b795",
       "centers.cuh": "934f4f21b935346050abd347d20dfc0e275de2e97be12dd38486ec38fbcbde0a",
-      "collision.cuh": "c59157eba4c9179033d10cc796901efd09aed8e2192a64214b80fbd68e4eab62",
-      "collision_function.cuh": "b89ad9a994e9a78d5d091a6f57068b63d7c03cf3c93189b47d72592008dead3c",
+      "collision.cuh": "c934bfeb89a0a6c9cf78cf72681cc57deb73d470956bf38e067fe31dc7ee5cbc",
+      "collision_function.cuh": "455b33276fda82c2a8139aa828581958c5fc9a026dab002633696e4287d0b95f",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1022,7 +1022,7 @@
       "rrt/common.cuh": "7eddf11c5e202c112f8c64b3a2c04a7eb6ca62fbb018b770c1182bbcb75ce75d",
       "rrt/generated_model.cuh": "d9e1009d0c7efa22f2c71835c0358e24f25261941a443bb62904b4d8d219ac5c",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1065,8 +1065,8 @@
     "sha256": {
       "fk.cuh": "14abb622a846098b28b0890a74e54b28684157bb2c970c0368d130fb718b588e",
       "centers.cuh": "d4c6356c3fddf7567f50b0b173bf3a77ad690c281efabeb7cf1c28fe263e09a0",
-      "collision.cuh": "d6ede2ce0ded83d8399ec3b11914c92a3c044aecb947fa78d59332767fc864c6",
-      "collision_function.cuh": "511b97dcc270e9aef718500e89609cffbe6cd8887042bd56a667ef3a9e8001ce",
+      "collision.cuh": "8ded9e5f079421014757fed403e6d23f46bc0b0ae68ef97c3a498e68ce84f72c",
+      "collision_function.cuh": "63c3d848f1e37602a5181c22d79795a67cf26c50f0f03ea6f6e6ee47da8ab293",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1077,7 +1077,7 @@
       "rrt/common.cuh": "7eddf11c5e202c112f8c64b3a2c04a7eb6ca62fbb018b770c1182bbcb75ce75d",
       "rrt/generated_model.cuh": "d58f90adcd2f2079233f96c2113c5bd7c9ce09e96a24b7a3db2864a68233cfee",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1120,8 +1120,8 @@
     "sha256": {
       "fk.cuh": "5a05c40ef23a1c39e88d6dae2ca130a8a7bc1742a413570ac30b966ad1fe0129",
       "centers.cuh": "bcdcab0e23a5233581900a8b538dce4f3f80a06e327039733797a73936ccd91d",
-      "collision.cuh": "a054cfa14289da1cc623de5228aa533f9de7f0d20110c7f12df00153757c44db",
-      "collision_function.cuh": "5ca37ccec9d2d008076ab24c692426ed457b61f60b9b70be6c26c40dc0c65b1f",
+      "collision.cuh": "18722b21a9f38b963ca426a7d315bbcf8743fcdfdf3ad0c40c6039e08320971e",
+      "collision_function.cuh": "669a616cf5fbda901af64e2ac138e2e1e566017f4c78e4deb9c457663fafea25",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1132,7 +1132,7 @@
       "rrt/common.cuh": "7eddf11c5e202c112f8c64b3a2c04a7eb6ca62fbb018b770c1182bbcb75ce75d",
       "rrt/generated_model.cuh": "f4506ad55eb3a0b05b366f8c64f26d5224b557b58853597ea3619fee3eb8c288",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1175,8 +1175,8 @@
     "sha256": {
       "fk.cuh": "80a37df63e8a6b60b62991ab952b8b703d221659e22693aa5ea201d5efee8fec",
       "centers.cuh": "51a4f75ee54f3127d4c5bde28665dafab1774a8d0fafe6d3b42853d6ff782429",
-      "collision.cuh": "6f4e8534579dfd618bf732b012159c74e6d54226bd2ee4c3bbef3611b5a69a7a",
-      "collision_function.cuh": "d3dc7492d73759745743fb5ea81665b1956d7d03c7c9c8ad764f25e41c276c02",
+      "collision.cuh": "7b06787045ae94e9933e3ae8676da2954fc4b2d9affc3923159463154fa1bc57",
+      "collision_function.cuh": "7f19b86b4709c2c41e1c248714481f5ab61034c3e7dec298af53b9fb4c67bba7",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1187,7 +1187,7 @@
       "rrt/common.cuh": "7eddf11c5e202c112f8c64b3a2c04a7eb6ca62fbb018b770c1182bbcb75ce75d",
       "rrt/generated_model.cuh": "80024e22a9191c2aaaa5870007c71d635d0d452c639f21d3822e2416cdaead05",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1230,8 +1230,8 @@
     "sha256": {
       "fk.cuh": "b9c01df5595df811b5ed1c56254c69b892311f073c469bb0de5483613b9adef7",
       "centers.cuh": "4232288c97b50ebe034b7e955c6b9a0dd2b713d026f93a589235d1e52583bba6",
-      "collision.cuh": "607a083ccb211466e2d744f49117d0798b6da36bd04e4a5b8bf105d1ea804415",
-      "collision_function.cuh": "5c22e60348d49910cbc1bdfb1abaa5dfed687010a6ee23c42f209cd40c0c43e1",
+      "collision.cuh": "c9673d33470339a5dfb790091a72a769589e0996083d872f496102be67e134a1",
+      "collision_function.cuh": "c762a9977dfbdab98d11fc0c4c5ef3615118ff70d5f06cdce99561d0879ca90f",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1242,7 +1242,7 @@
       "rrt/common.cuh": "7eddf11c5e202c112f8c64b3a2c04a7eb6ca62fbb018b770c1182bbcb75ce75d",
       "rrt/generated_model.cuh": "d9cd0192e32b53fa291990fcf67aceed2db1b5f813970f94f6d09d81fce90772",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1285,8 +1285,8 @@
     "sha256": {
       "fk.cuh": "6fca36f7eb337479271441e2cc5803ed9bbefa504cdc2f161fafd1834553bb0b",
       "centers.cuh": "1db62be1d6972a603a95a53df24b5777d40660c1a0e2015ba1b954044a74d188",
-      "collision.cuh": "309cc9bf71625bf39e16047ed98dd2f1a04a46be21313355db51132d8617e727",
-      "collision_function.cuh": "e9889fcc4b336448b68044852ff41c9092a82be45003c8b78e98d568d4cdd323",
+      "collision.cuh": "b1f43d20f1a9814261a3e1c16b2c1fb29d3c2b07f361ee39683dab0f05286be6",
+      "collision_function.cuh": "e5f9544c419c561be6579922facc4409fb71c93ded68676202243b24a6cf41e1",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1297,7 +1297,7 @@
       "rrt/common.cuh": "7eddf11c5e202c112f8c64b3a2c04a7eb6ca62fbb018b770c1182bbcb75ce75d",
       "rrt/generated_model.cuh": "bf47db0ecefc259ff82609696c0c5709c2fab416f553d3ea05c36a9724e85c61",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1340,8 +1340,8 @@
     "sha256": {
       "fk.cuh": "cbd9ba1ce1a6fae3c89555d50938a8b9907d18b2ec452f1b8c530601e8133e72",
       "centers.cuh": "d5513d923697c3dc6adab45fbbf79a4a8346aa0dd6d8a7197035b6c9c0baf0a7",
-      "collision.cuh": "de46afbce888e1e1cde751ee9dcb05c33e0e85f5f24d168e1af667653b73a88d",
-      "collision_function.cuh": "bd71620f2124e43606eb513887f891f709bc9adee635366fc36ff9b9e5563730",
+      "collision.cuh": "d75211b2aa17086557f58f399c9ce2e172d7455eb887bcbc42204cb14881e140",
+      "collision_function.cuh": "ae07abff90587691f2ab6ea2ffb4259e1ebe84fef9ee3a40890e7eae0183b746",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1352,7 +1352,7 @@
       "rrt/common.cuh": "7eddf11c5e202c112f8c64b3a2c04a7eb6ca62fbb018b770c1182bbcb75ce75d",
       "rrt/generated_model.cuh": "b897ec247138451452e47d4c362634d00cbc2d82b7c3fe0c148df4dca9bc9524",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1395,8 +1395,8 @@
     "sha256": {
       "fk.cuh": "cf3f11234668599fa7144e7f0234a361659b4fd3ea52ed89a7d36f079c2b5128",
       "centers.cuh": "e83981e9dfd811df7d718372c278a0f2b76e3b54620e820048a6dda92cb5ae30",
-      "collision.cuh": "bd6973a3b5ee0ef5340b201f9f85c7dbe996e656d79d90806cfff06e39b51ee5",
-      "collision_function.cuh": "52c230c714cb2bf07fbb881c1e38175c90b36eec5a4d1780838a3c01173b916b",
+      "collision.cuh": "731614e9a8cb803a8b685637f41dab10d13ae3a2b10459b971c1fb60d99b9e34",
+      "collision_function.cuh": "edc6f502c7985523a8fae1ebb6c296819057c133d3c5a3dd28703417f7aa721f",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1407,7 +1407,7 @@
       "rrt/common.cuh": "7eddf11c5e202c112f8c64b3a2c04a7eb6ca62fbb018b770c1182bbcb75ce75d",
       "rrt/generated_model.cuh": "695465eb20406f429f8556814941dbbd133b3c4537045eac63afc931cad40390",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1444,8 +1444,8 @@
     "sha256": {
       "fk.cuh": "48e6c6fa77e1dc9de85ca5c8d220ef0f33384f20bf7fd2e030e1c0b7c52a9f7a",
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "47623a667550c5ad5420fb06dd7da0ee8387553707598ef386f457b2860843b8",
-      "collision_function.cuh": "8b0c058e6d8b074409f1cc7b1d3b9daa988a757651e947d63cd1ae8b9be1c125",
+      "collision.cuh": "ba4fd30df11e17614728c1a85e921b4bdc13803a96f894c9d8bb2a06884c22c7",
+      "collision_function.cuh": "8b32a98d3544cc199395a0e65d4d6caa5722eacbc4bbc0afc9560ba96bf62f1f",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1456,7 +1456,7 @@
       "rrt/common.cuh": "f57c0b9b90ab1ef3db57fede2eb4c80faa2c1bf38f08b080b7daa5c786bb4026",
       "rrt/generated_model.cuh": "100d0832451c9b6b22fd9f4b4e7752b88fde974a0225608b2d3a4478f1dc40b7",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1493,8 +1493,8 @@
     "sha256": {
       "fk.cuh": "7983a9fb04d901f0cc0eec08153dd9d1c889f2cdaae6bee9418a45522732b795",
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "47623a667550c5ad5420fb06dd7da0ee8387553707598ef386f457b2860843b8",
-      "collision_function.cuh": "8b0c058e6d8b074409f1cc7b1d3b9daa988a757651e947d63cd1ae8b9be1c125",
+      "collision.cuh": "ba4fd30df11e17614728c1a85e921b4bdc13803a96f894c9d8bb2a06884c22c7",
+      "collision_function.cuh": "8b32a98d3544cc199395a0e65d4d6caa5722eacbc4bbc0afc9560ba96bf62f1f",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1505,7 +1505,7 @@
       "rrt/common.cuh": "f57c0b9b90ab1ef3db57fede2eb4c80faa2c1bf38f08b080b7daa5c786bb4026",
       "rrt/generated_model.cuh": "100d0832451c9b6b22fd9f4b4e7752b88fde974a0225608b2d3a4478f1dc40b7",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1542,8 +1542,8 @@
     "sha256": {
       "fk.cuh": "14abb622a846098b28b0890a74e54b28684157bb2c970c0368d130fb718b588e",
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "47623a667550c5ad5420fb06dd7da0ee8387553707598ef386f457b2860843b8",
-      "collision_function.cuh": "8b0c058e6d8b074409f1cc7b1d3b9daa988a757651e947d63cd1ae8b9be1c125",
+      "collision.cuh": "ba4fd30df11e17614728c1a85e921b4bdc13803a96f894c9d8bb2a06884c22c7",
+      "collision_function.cuh": "8b32a98d3544cc199395a0e65d4d6caa5722eacbc4bbc0afc9560ba96bf62f1f",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1554,7 +1554,7 @@
       "rrt/common.cuh": "f57c0b9b90ab1ef3db57fede2eb4c80faa2c1bf38f08b080b7daa5c786bb4026",
       "rrt/generated_model.cuh": "100d0832451c9b6b22fd9f4b4e7752b88fde974a0225608b2d3a4478f1dc40b7",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1591,8 +1591,8 @@
     "sha256": {
       "fk.cuh": "5a05c40ef23a1c39e88d6dae2ca130a8a7bc1742a413570ac30b966ad1fe0129",
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "47623a667550c5ad5420fb06dd7da0ee8387553707598ef386f457b2860843b8",
-      "collision_function.cuh": "8b0c058e6d8b074409f1cc7b1d3b9daa988a757651e947d63cd1ae8b9be1c125",
+      "collision.cuh": "ba4fd30df11e17614728c1a85e921b4bdc13803a96f894c9d8bb2a06884c22c7",
+      "collision_function.cuh": "8b32a98d3544cc199395a0e65d4d6caa5722eacbc4bbc0afc9560ba96bf62f1f",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1603,7 +1603,7 @@
       "rrt/common.cuh": "f57c0b9b90ab1ef3db57fede2eb4c80faa2c1bf38f08b080b7daa5c786bb4026",
       "rrt/generated_model.cuh": "100d0832451c9b6b22fd9f4b4e7752b88fde974a0225608b2d3a4478f1dc40b7",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1640,8 +1640,8 @@
     "sha256": {
       "fk.cuh": "80a37df63e8a6b60b62991ab952b8b703d221659e22693aa5ea201d5efee8fec",
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "47623a667550c5ad5420fb06dd7da0ee8387553707598ef386f457b2860843b8",
-      "collision_function.cuh": "8b0c058e6d8b074409f1cc7b1d3b9daa988a757651e947d63cd1ae8b9be1c125",
+      "collision.cuh": "ba4fd30df11e17614728c1a85e921b4bdc13803a96f894c9d8bb2a06884c22c7",
+      "collision_function.cuh": "8b32a98d3544cc199395a0e65d4d6caa5722eacbc4bbc0afc9560ba96bf62f1f",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1652,7 +1652,7 @@
       "rrt/common.cuh": "f57c0b9b90ab1ef3db57fede2eb4c80faa2c1bf38f08b080b7daa5c786bb4026",
       "rrt/generated_model.cuh": "100d0832451c9b6b22fd9f4b4e7752b88fde974a0225608b2d3a4478f1dc40b7",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1689,8 +1689,8 @@
     "sha256": {
       "fk.cuh": "b9c01df5595df811b5ed1c56254c69b892311f073c469bb0de5483613b9adef7",
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "47623a667550c5ad5420fb06dd7da0ee8387553707598ef386f457b2860843b8",
-      "collision_function.cuh": "8b0c058e6d8b074409f1cc7b1d3b9daa988a757651e947d63cd1ae8b9be1c125",
+      "collision.cuh": "ba4fd30df11e17614728c1a85e921b4bdc13803a96f894c9d8bb2a06884c22c7",
+      "collision_function.cuh": "8b32a98d3544cc199395a0e65d4d6caa5722eacbc4bbc0afc9560ba96bf62f1f",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1701,7 +1701,7 @@
       "rrt/common.cuh": "f57c0b9b90ab1ef3db57fede2eb4c80faa2c1bf38f08b080b7daa5c786bb4026",
       "rrt/generated_model.cuh": "100d0832451c9b6b22fd9f4b4e7752b88fde974a0225608b2d3a4478f1dc40b7",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1738,8 +1738,8 @@
     "sha256": {
       "fk.cuh": "6fca36f7eb337479271441e2cc5803ed9bbefa504cdc2f161fafd1834553bb0b",
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "47623a667550c5ad5420fb06dd7da0ee8387553707598ef386f457b2860843b8",
-      "collision_function.cuh": "8b0c058e6d8b074409f1cc7b1d3b9daa988a757651e947d63cd1ae8b9be1c125",
+      "collision.cuh": "ba4fd30df11e17614728c1a85e921b4bdc13803a96f894c9d8bb2a06884c22c7",
+      "collision_function.cuh": "8b32a98d3544cc199395a0e65d4d6caa5722eacbc4bbc0afc9560ba96bf62f1f",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1750,7 +1750,7 @@
       "rrt/common.cuh": "f57c0b9b90ab1ef3db57fede2eb4c80faa2c1bf38f08b080b7daa5c786bb4026",
       "rrt/generated_model.cuh": "100d0832451c9b6b22fd9f4b4e7752b88fde974a0225608b2d3a4478f1dc40b7",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1787,8 +1787,8 @@
     "sha256": {
       "fk.cuh": "cbd9ba1ce1a6fae3c89555d50938a8b9907d18b2ec452f1b8c530601e8133e72",
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "47623a667550c5ad5420fb06dd7da0ee8387553707598ef386f457b2860843b8",
-      "collision_function.cuh": "8b0c058e6d8b074409f1cc7b1d3b9daa988a757651e947d63cd1ae8b9be1c125",
+      "collision.cuh": "ba4fd30df11e17614728c1a85e921b4bdc13803a96f894c9d8bb2a06884c22c7",
+      "collision_function.cuh": "8b32a98d3544cc199395a0e65d4d6caa5722eacbc4bbc0afc9560ba96bf62f1f",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1799,7 +1799,7 @@
       "rrt/common.cuh": "f57c0b9b90ab1ef3db57fede2eb4c80faa2c1bf38f08b080b7daa5c786bb4026",
       "rrt/generated_model.cuh": "100d0832451c9b6b22fd9f4b4e7752b88fde974a0225608b2d3a4478f1dc40b7",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1836,8 +1836,8 @@
     "sha256": {
       "fk.cuh": "cf3f11234668599fa7144e7f0234a361659b4fd3ea52ed89a7d36f079c2b5128",
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "47623a667550c5ad5420fb06dd7da0ee8387553707598ef386f457b2860843b8",
-      "collision_function.cuh": "8b0c058e6d8b074409f1cc7b1d3b9daa988a757651e947d63cd1ae8b9be1c125",
+      "collision.cuh": "ba4fd30df11e17614728c1a85e921b4bdc13803a96f894c9d8bb2a06884c22c7",
+      "collision_function.cuh": "8b32a98d3544cc199395a0e65d4d6caa5722eacbc4bbc0afc9560ba96bf62f1f",
       "rrt/planner.cuh": "eee7bb18840da785ef8b468cff5c01f94fe8f7e3d66e6df0a08ec1d44f8ac1d1",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
       "rrt/shortcut.cuh": "3ec1b8b40853cfff615e198b545860430a59ac02119a6d65e2df8510e811f3da",
@@ -1848,7 +1848,7 @@
       "rrt/common.cuh": "f57c0b9b90ab1ef3db57fede2eb4c80faa2c1bf38f08b080b7daa5c786bb4026",
       "rrt/generated_model.cuh": "100d0832451c9b6b22fd9f4b4e7752b88fde974a0225608b2d3a4478f1dc40b7",
       "collision/broad.cuh": "bbd4b2b28b92301c233ee19a5140585648ad71718d83eb23fdfa02a32c480986",
-      "collision/sdf.cuh": "0f8a5d40ed3f33158a8ffe58c62184af6f3396eb279d6085f95692bfe1b4d9b4"
+      "collision/sdf.cuh": "4fdf33771c8708c00f9f552e26784a6e1538501106545d9b81b90a321250263e"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1873,8 +1873,8 @@
     "sha256": {
       "fk.cuh": "495cd14dd5b952f789c30054efe73fbf11d4d3095b8be2c72382d08b1699f1d8",
       "centers.cuh": "4335953b68d239f4c2ae25981da26c3e6c7566943dadba356776ccbed63476dd",
-      "collision.cuh": "66878d07fb252925784bf0a300519d8e60d4de10e23783056fc7dcdf19a9edfb",
-      "collision_function.cuh": "fd622fefff9dc056fb92dd3ce90b8b97bdd12f2961ecfa01e48065c11782e8b1"
+      "collision.cuh": "dd7bbd5de7a9a55beaa763608e6a9a8415cac8566803c1da7d957d97c4dba54e",
+      "collision_function.cuh": "bad8e14bbb5b078748d9b2a41146ef96894bb524a60e604e079c38bad2914f2f"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
     "urdf": "tests/fixtures/compiler/fixed.urdf"
@@ -1899,8 +1899,8 @@
     "sha256": {
       "fk.cuh": "4f2ae4fbfa0dfb058582423af26f7a324f2865969dc437e8ac5315cf06233126",
       "centers.cuh": "7f711c29fa3bfc6b2f5ccd0b1a65c4887bfca58e07e9fb74d159c5cb00a127b4",
-      "collision.cuh": "8c01e8b9f620400bbdd6926ae8f750a101cc4352b68371c51e0b51c72407368e",
-      "collision_function.cuh": "ee1a913f5db660c187da6dcaa37c265760b3b34df75bbef7d6f505dc97aade75"
+      "collision.cuh": "8f75125d43be70770aa1f3ed420bea1d6b7d454046a1d7c7904f40e284bde786",
+      "collision_function.cuh": "4a0a69c932a87577524d624f5c34919e78d560cdc8c6a6e2ecbb6a24b2c41779"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
     "urdf": "tests/fixtures/compiler/fixed.urdf"
@@ -1925,8 +1925,8 @@
     "sha256": {
       "fk.cuh": "4f2ae4fbfa0dfb058582423af26f7a324f2865969dc437e8ac5315cf06233126",
       "centers.cuh": "e43f643935d6d9d05f7abcce173f96136d965e2c8ab3332b47c4fd9ea058418a",
-      "collision.cuh": "d6cfb80cb66ae6c782a3cb952be994accb88d6ed58009168da4e8e55e25f498a",
-      "collision_function.cuh": "c71e63920f3515bc37645e2aac3181fbfcf6a39594e35d7bf94f07629fc8075e"
+      "collision.cuh": "75be62e3f57eccf632e1f23031b2ceb6459243f0ef44599863f9d5794bad9589",
+      "collision_function.cuh": "22dd1305682826003e1813d3898db65eb296958707cf8290b17c2b0072ee4a69"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
     "urdf": "tests/fixtures/compiler/fixed.urdf"
@@ -1951,8 +1951,8 @@
     "sha256": {
       "fk.cuh": "495cd14dd5b952f789c30054efe73fbf11d4d3095b8be2c72382d08b1699f1d8",
       "centers.cuh": "bb60a6174d15d0234eed44e7f401bb67a590af9ed0369b1e01340246c2644716",
-      "collision.cuh": "6fd15dc68f7721c157f354ac7c4892ff4feaf7aa74c52c50cc03b793f8298add",
-      "collision_function.cuh": "6dcbef9a7dd8ccfa6519eb320d2b881cddaf624a3f4937ffa8e7e9bd7ae73ea3"
+      "collision.cuh": "dbaf180ec794db6f0e6bc3e88487edc43cbfbb934099b74a0335098eb8edc22d",
+      "collision_function.cuh": "fd75efcbad6893daadebc254678d01fffaa54adbb9068062c1f18092e9477bf0"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
     "urdf": "tests/fixtures/compiler/fixed.urdf"
@@ -1977,8 +1977,8 @@
     "sha256": {
       "fk.cuh": "4f2ae4fbfa0dfb058582423af26f7a324f2865969dc437e8ac5315cf06233126",
       "centers.cuh": "15d84ec651dd6bc8a5d65387dbc8836432f649db45027e8bb424a0ab273af269",
-      "collision.cuh": "6fd15dc68f7721c157f354ac7c4892ff4feaf7aa74c52c50cc03b793f8298add",
-      "collision_function.cuh": "6dcbef9a7dd8ccfa6519eb320d2b881cddaf624a3f4937ffa8e7e9bd7ae73ea3"
+      "collision.cuh": "dbaf180ec794db6f0e6bc3e88487edc43cbfbb934099b74a0335098eb8edc22d",
+      "collision_function.cuh": "fd75efcbad6893daadebc254678d01fffaa54adbb9068062c1f18092e9477bf0"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
     "urdf": "tests/fixtures/compiler/fixed.urdf"
@@ -2003,8 +2003,8 @@
     "sha256": {
       "fk.cuh": "4f2ae4fbfa0dfb058582423af26f7a324f2865969dc437e8ac5315cf06233126",
       "centers.cuh": "cd6b885d4336f31e97b9a0717ad54db2e6bde412e92d8beab3d8e32f467c0127",
-      "collision.cuh": "6fd15dc68f7721c157f354ac7c4892ff4feaf7aa74c52c50cc03b793f8298add",
-      "collision_function.cuh": "6dcbef9a7dd8ccfa6519eb320d2b881cddaf624a3f4937ffa8e7e9bd7ae73ea3"
+      "collision.cuh": "dbaf180ec794db6f0e6bc3e88487edc43cbfbb934099b74a0335098eb8edc22d",
+      "collision_function.cuh": "fd75efcbad6893daadebc254678d01fffaa54adbb9068062c1f18092e9477bf0"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
     "urdf": "tests/fixtures/compiler/fixed.urdf"
@@ -2029,8 +2029,8 @@
     "sha256": {
       "fk.cuh": "495cd14dd5b952f789c30054efe73fbf11d4d3095b8be2c72382d08b1699f1d8",
       "centers.cuh": "bb60a6174d15d0234eed44e7f401bb67a590af9ed0369b1e01340246c2644716",
-      "collision.cuh": "6fd15dc68f7721c157f354ac7c4892ff4feaf7aa74c52c50cc03b793f8298add",
-      "collision_function.cuh": "6dcbef9a7dd8ccfa6519eb320d2b881cddaf624a3f4937ffa8e7e9bd7ae73ea3"
+      "collision.cuh": "dbaf180ec794db6f0e6bc3e88487edc43cbfbb934099b74a0335098eb8edc22d",
+      "collision_function.cuh": "fd75efcbad6893daadebc254678d01fffaa54adbb9068062c1f18092e9477bf0"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
     "urdf": "tests/fixtures/compiler/fixed.urdf"
@@ -2055,8 +2055,8 @@
     "sha256": {
       "fk.cuh": "4f2ae4fbfa0dfb058582423af26f7a324f2865969dc437e8ac5315cf06233126",
       "centers.cuh": "15d84ec651dd6bc8a5d65387dbc8836432f649db45027e8bb424a0ab273af269",
-      "collision.cuh": "6fd15dc68f7721c157f354ac7c4892ff4feaf7aa74c52c50cc03b793f8298add",
-      "collision_function.cuh": "6dcbef9a7dd8ccfa6519eb320d2b881cddaf624a3f4937ffa8e7e9bd7ae73ea3"
+      "collision.cuh": "dbaf180ec794db6f0e6bc3e88487edc43cbfbb934099b74a0335098eb8edc22d",
+      "collision_function.cuh": "fd75efcbad6893daadebc254678d01fffaa54adbb9068062c1f18092e9477bf0"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
     "urdf": "tests/fixtures/compiler/fixed.urdf"
@@ -2081,8 +2081,8 @@
     "sha256": {
       "fk.cuh": "4f2ae4fbfa0dfb058582423af26f7a324f2865969dc437e8ac5315cf06233126",
       "centers.cuh": "cd6b885d4336f31e97b9a0717ad54db2e6bde412e92d8beab3d8e32f467c0127",
-      "collision.cuh": "6fd15dc68f7721c157f354ac7c4892ff4feaf7aa74c52c50cc03b793f8298add",
-      "collision_function.cuh": "6dcbef9a7dd8ccfa6519eb320d2b881cddaf624a3f4937ffa8e7e9bd7ae73ea3"
+      "collision.cuh": "dbaf180ec794db6f0e6bc3e88487edc43cbfbb934099b74a0335098eb8edc22d",
+      "collision_function.cuh": "fd75efcbad6893daadebc254678d01fffaa54adbb9068062c1f18092e9477bf0"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
     "urdf": "tests/fixtures/compiler/fixed.urdf"

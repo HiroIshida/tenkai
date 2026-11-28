@@ -6,6 +6,7 @@
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 namespace tenkai_f32 {
 using Scalar = float;
@@ -137,10 +138,42 @@ __device__ inline bool intersects(const Sphere& sphere,
   return squared_distance(point, sphere.position) <= squared_radius;
 }
 
+__device__ inline uint32_t float_encoding(float value) {
+  uint32_t encoding;
+  memcpy(&encoding, &value, sizeof(value));
+  return encoding;
+}
+
+__device__ inline float encoded_float(uint32_t encoding) {
+  float value;
+  memcpy(&value, &encoding, sizeof(value));
+  return value;
+}
+
+__device__ inline Scalar squared_sqrt_limit(Scalar radius) {
+  // Squaring radius alone changes the rounded sqrt comparison at tangency.
+  const float next = encoded_float(float_encoding(radius) + 1);
+  const double midpoint = (double(radius) + double(next)) * 0.5;
+  const double square = midpoint * midpoint;
+  float limit = float(square);
+  if (double(limit) > square ||
+      (double(limit) == square && (float_encoding(radius) & 1)))
+    limit = encoded_float(float_encoding(limit) - 1);
+  return limit;
+}
+
 __device__ inline bool intersects(const Cylinder& cylinder,
                                   Vec3 point,
                                   Scalar radius) {
-  return distance(cylinder, point) <= radius;
+  const Vec3 p = local_point(cylinder.pose, point);
+  const Scalar axial = fabsf(p.z) - cylinder.height * Scalar(0.5);
+  const Scalar z = fmaxf(axial, Scalar(0));
+  const Scalar limit = squared_sqrt_limit(radius);
+  if (z * z > limit)
+    return false;
+  const Scalar radial = sqrtf(p.x * p.x + p.y * p.y) - cylinder.radius;
+  const Scalar r = fmaxf(radial, Scalar(0));
+  return r * r + z * z <= limit;
 }
 
 __device__ inline bool intersects(const Ground& ground,
