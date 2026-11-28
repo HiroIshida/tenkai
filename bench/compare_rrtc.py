@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
+"""Measure queued tenkai RRT-Connect throughput on shuffled problems."""
+
+import hashlib
 import json
-import math
 import statistics
 import sys
 import time
 from collections.abc import Callable
-from contextlib import ExitStack
-from dataclasses import asdict
-from importlib.metadata import version
+from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import TypedDict
 
 import tyro
-from plainmp_baseline import make_cpu_solve, make_problems
 from problems import (
     CONFIG,
     PROBLEM_SETS,
@@ -31,35 +31,35 @@ def main(
     problems: Path | None = None,
     urdf: Path | None = None,
     spheres: Path | None = None,
-    multiplier: int | None = None,
+    multiplier: int = 1024,
     batch_size: int = 8192,
-    repeats: int = 7,
-    cpu_ms_per_problem: float | None = None,
+    shuffle_seed: int = 42,
+    repeats: int = 3,
     backend: Backend = "cuda",
     arch: str | None = None,
     output: Path = Path("artifacts/rrtc-bench"),
 ) -> None:
-    """Compare plainmp and tenkai RRT-Connect on a set of different problems.
+    """Measure tenkai GPU throughput on shuffled problems.
 
     Args:
-        problem_set: Registered problem set; its YAML is downloaded from a GitHub release with gh.
+        problem_set: Registered problem set; downloaded from a GitHub release with gh.
         problems: Use this YAML instead of the registered set's download.
         urdf: Robot model; defaults to the registered set's.
         spheres: Collision spheres; defaults to the registered set's.
-        multiplier: Repeat the entire problem set this many times; defaults to the YAML value.
-        batch_size: Maximum problems per GPU call; larger workloads use multiple calls.
-        cpu_ms_per_problem: Skip CPU solves and extrapolate from this measured time per problem.
+        multiplier: Copies of each problem; 1024 Fetch problems x 1024 = 1,048,576 solves.
+        batch_size: Maximum concurrent GPU searches; completed workers take the next problem.
+        shuffle_seed: Shuffle all copies once; repetitions replay the same order and seeds.
+        repeats: Timed batches, following one warmup batch.
     """
     if problem_set not in PROBLEM_SETS:
         print(f"problem-set must be one of {sorted(PROBLEM_SETS)}", file=sys.stderr)
         raise SystemExit(2)
-    if repeats < 1 or not 0 < batch_size < 2**32:
-        print("repeats must be positive and batch-size must fit positive uint32", file=sys.stderr)
-        raise SystemExit(2)
-    if cpu_ms_per_problem is not None and (
-        not math.isfinite(cpu_ms_per_problem) or cpu_ms_per_problem <= 0
-    ):
-        print("cpu-ms-per-problem must be finite and positive", file=sys.stderr)
+    if repeats < 1 or multiplier < 1 or not 0 < batch_size < 2**32 or shuffle_seed < 0:
+        print(
+            "repeats and multiplier must be positive; batch-size must fit positive uint32; "
+            "shuffle-seed must be nonnegative",
+            file=sys.stderr,
+        )
         raise SystemExit(2)
 
     spec = PROBLEM_SETS[problem_set]
@@ -70,37 +70,26 @@ def main(
 
     compiled = build_rrt(urdf, spheres, output / "build", backend=backend, arch=arch)
     cases = load_problems(problems, compiled.model, multiplier)
-    inputs = cases.batch()
+    inputs = cases.batch().shuffled(shuffle_seed)
     batch = len(inputs)
     print(
-        f"{len(cases.goals)} different problems x {cases.multiplier} = {batch} solves/batch",
+        f"{len(cases.goals)} different problems x {cases.multiplier} = {batch:,} solves/batch; "
+        f"shuffle seed {shuffle_seed}, {min(batch_size, batch):,} GPU workers",
         flush=True,
     )
 
-    cpu_times: list[float] = []
-    if cpu_ms_per_problem is None:
-        solve_cpu = make_cpu_solve(make_problems(urdf, spheres, compiled.model, cases), inputs)
-        print("Measuring plainmp...", flush=True)
-        cpu_times = measure(solve_cpu, batch, repeats)
-        cpu_ms = statistics.median(cpu_times)
-        cpu_timing = "CPU includes seed reset, native planner creation, and trajectory conversion. "
-    else:
-        cpu_ms = cpu_ms_per_problem * batch
-        cpu_timing = (
-            "CPU time is linearly extrapolated from the supplied milliseconds per problem. "
-        )
-
-    chunks = [slice(begin, min(begin + batch_size, batch)) for begin in range(0, batch, batch_size)]
     print("Measuring tenkai...", flush=True)
-    gpu_times = measure_gpu(compiled, cases.environments, inputs, chunks, repeats)
-    gpu_ms = statistics.median(gpu_times)
-
+    timing = measure_gpu(compiled, cases.environments, inputs, batch_size, repeats).report(batch)
     report = {
         "batch": batch,
         "problem_count": len(cases.goals),
         "multiplier": cases.multiplier,
+        "shuffle_seed": shuffle_seed,
+        "input_order_sha256": hashlib.sha256(inputs.ids.tobytes()).hexdigest(),
         "gpu_batch_size": min(batch_size, batch),
-        "gpu_batches": len(chunks),
+        "gpu_batches": 1,
+        "repeats": repeats,
+        "warmups": 1,
         "problems": str(problems.resolve()),
         "problems_sha256": sha256(problems),
         "math": compiled.model["math"],
@@ -108,66 +97,85 @@ def main(
         "self_collision_pair_count": compiled.model["self_collision_pair_count"],
         "backend": backend,
         "arch": arch,
-        "plainmp_version": version("plainmp"),
         "config": asdict(CONFIG),
         "resolution": RESOLUTION,
-        "plainmp_ms": cpu_times,
-        "plainmp_ms_per_problem": cpu_ms_per_problem,
-        "plainmp_estimated_ms": cpu_ms if cpu_ms_per_problem is not None else None,
-        "tenkai_ms": gpu_times,
-        "speedup": cpu_ms / gpu_ms,
-        "timing": "Python API wall time per batch; one warmup batch, builds/setup excluded. "
-        + cpu_timing
-        + "GPU reuses buffers and includes transfers. Both planners replay fixed per-problem seeds.",
+        "tenkai": timing,
+        "timing": "Python API wall time per batch; builds/setup excluded. "
+        "GPU reuses buffers and includes input, result and packed path transfers. "
+        "Explicit path retrieval is excluded. Repetitions replay the same shuffled inputs.",
+        "sampling": "Each copy uses seed 42 + case index, with uniform sampling "
+        "and L-infinity edge interpolation.",
     }
-    output.mkdir(parents=True, exist_ok=True)
     (output / "results.json").write_text(json.dumps(report, indent=2) + "\n")
-    cpu_label = "plainmp (extrapolated)" if cpu_ms_per_problem is not None else "plainmp"
-    for name, milliseconds in ((cpu_label, cpu_ms), ("tenkai", gpu_ms)):
-        print(f"{name}: {milliseconds:.3f} ms/batch, {batch * 1000 / milliseconds:.1f} solves/s")
-    print(f"tenkai speedup: {cpu_ms / gpu_ms:.2f}x")
+    print(
+        f"tenkai: {timing['median_ms']:.3f} ms/batch, "
+        f"{timing['successes_per_second']:,.1f} successful solves/s, "
+        f"{timing['success_rate']:.3%} success"
+    )
+
+
+class TimingReport(TypedDict):
+    milliseconds: list[float]
+    successes: list[int]
+    median_ms: float
+    attempts_per_second: float
+    successes_per_second: float
+    success_rate: float
+
+
+@dataclass
+class Measurement:
+    milliseconds: list[float]
+    successes: list[int]
+
+    def report(self, batch: int) -> TimingReport:
+        return {
+            "milliseconds": self.milliseconds,
+            "successes": self.successes,
+            "median_ms": statistics.median(self.milliseconds),
+            "attempts_per_second": batch * 1000 / statistics.median(self.milliseconds),
+            "successes_per_second": statistics.median(
+                count * 1000 / ms
+                for count, ms in zip(self.successes, self.milliseconds, strict=True)
+            ),
+            "success_rate": statistics.mean(self.successes) / batch,
+        }
 
 
 def measure_gpu(
     compiled: RRTBuild,
     environments: list[list[sdf.CollisionObject]],
     inputs: Batch,
-    chunks: list[slice],
+    batch_size: int,
     repeats: int,
-) -> list[float]:
-    with ExitStack() as stack:
-        planners = {
-            size: stack.enter_context(
-                compiled.planner(
-                    environments, config=CONFIG, problem_count=size, resolution=RESOLUTION
-                )
-            )
-            for size in {chunk.stop - chunk.start for chunk in chunks}
-        }
+) -> Measurement:
+    with compiled.planner(
+        environments,
+        config=CONFIG,
+        problem_count=len(inputs),
+        batch_size=batch_size,
+        resolution=RESOLUTION,
+    ) as planner:
 
         def solve_gpu() -> int:
-            successes = 0
-            for chunk in chunks:
-                part = inputs[chunk]
-                results = planners[len(part)].solve(part.starts, part.goals, part.ids, part.seeds)
-                successes += sum(result["status"] == "success" for result in results)
-            return successes
+            results = planner.solve(inputs.starts, inputs.goals, inputs.ids, inputs.seeds)
+            return sum(result["status"] == "success" for result in results)
 
-        return measure(solve_gpu, len(inputs), repeats)
+        return measure(solve_gpu, repeats)
 
 
-def measure(solve: Callable[[], int], batch: int, repeats: int) -> list[float]:
+def measure(solve: Callable[[], int], repeats: int) -> Measurement:
     successes = solve()
-    if successes != batch:
-        raise RuntimeError(f"warmup solved {successes}/{batch} problems")
-    times: list[float] = []
-    for _ in range(repeats):
+    print(f"  warmup: {successes:,} successes", flush=True)
+    measurement = Measurement([], [])
+    for repeat in range(repeats):
         begin = time.perf_counter()
         successes = solve()
-        times.append((time.perf_counter() - begin) * 1000)
-        if successes != batch:
-            raise RuntimeError(f"solved {successes}/{batch} problems")
-    return times
+        elapsed = (time.perf_counter() - begin) * 1000
+        measurement.milliseconds.append(elapsed)
+        measurement.successes.append(successes)
+        print(f"  {repeat + 1}/{repeats}: {elapsed:.3f} ms, {successes:,} successes", flush=True)
+    return measurement
 
 
 if __name__ == "__main__":

@@ -61,6 +61,10 @@ class Batch:
     def __getitem__(self, chunk: slice) -> "Batch":
         return Batch(self.starts[chunk], self.goals[chunk], self.ids[chunk], self.seeds[chunk])
 
+    def shuffled(self, seed: int) -> "Batch":
+        order = np.random.default_rng(seed).permutation(len(self))
+        return Batch(self.starts[order], self.goals[order], self.ids[order], self.seeds[order])
+
 
 @dataclass
 class ProblemSet:
