@@ -1,47 +1,66 @@
 # Benchmarks
 
-Scripts in this directory use the installed `tenkai` package and do not build native
-code outside the library. `compiler.py` is standalone. The RRT-Connect comparison is split by
-role: `problems.py` (problem file format, registered sets, release download; no plainmp),
-`plainmp_baseline.py` (all plainmp code), `compare_rrtc.py` (CLI, tenkai GPU timing, report).
-
+`compare_rrtc.py` measures tenkai GPU RRT-Connect throughput.
+The default workload is **1,048,576 solves**: 1,024 different Fetch problems,
+each repeated 1,024 times, then shuffled with seed 42. Repetitions reuse the
+same shuffled order and per-problem seeds.
 
 ```sh
-uv run --extra bench python bench/compare_rrtc.py --multiplier 1 --repeats 7
-uv run python bench/compiler.py --repeats 3
+uv run --locked python bench/compare_rrtc.py --backend hip
 ```
 
-`compare_rrtc.py` compares plainmp CPU and tenkai GPU RRT-Connect on the 1,024
-different Fetch problems in `fetch_problems.yaml`, kept out of the repository
-(see [Problem set](#problem-set)).
-The start is shared; every problem has a different goal and environment. There are
-128 environments for each obstacle count from 1 to 8, mixing boxes, spheres, and
-cylinders with different sizes and poses, plus a ground plane in every environment.
-Both planners use the same geometry, VAMP's 111 collision spheres,
-joint bounds, step size, and motion-check resolution (0.02). The collision YAML selects 97 spheres
-for environment checks and 48 self collision link pairs (2,586 sphere pairs).
-The base spheres participate only in self collision because they overlap the floor.
-tenkai uses one sample and one warp per problem. Failed solves stop the benchmark.
+Use `--backend cuda` for NVIDIA GPUs. The defaults are 8,192 concurrent GPU
+searches, one warmup batch, and three timed batches. A quick smoke run is:
 
-The problem YAML contains `start`, `multiplier`, and a `problems` list; each entry
-contains `goal` and `obstacles`. Joint vectors follow `collision.yaml`'s
-`control_joint_names`. Obstacles use the `tenkai.sdf` class names and fields:
-`Box`, `Sphere`, `Cylinder`, and `Ground`. `--problems PATH` selects another set.
-Set `multiplier: 50` in the YAML or pass `--multiplier 50` to run 51,200 solves.
-Each copy reuses the environment and the verified per-problem seed (`42 + index`).
-`--batch-size` caps the number of problems per GPU call (default 8,192), so large
-multipliers run in chunks with reusable buffers. Reported batch time covers the
-entire multiplied set, including all chunks; `gpu_batches` records the call count.
+```sh
+uv run --locked python bench/compare_rrtc.py --backend hip --multiplier 1 --repeats 1
+```
+
+`--multiplier` controls copies of each problem, `--shuffle-seed` controls their
+order, and `--batch-size` limits concurrent GPU searches. The GPU receives the
+whole workload in one call; each completed worker immediately takes the next
+problem. This avoids repeatedly waiting for the last few searches in small
+batches. Inputs are shuffled once before warmup and reused for every repetition;
+shuffling, compilation, and initialization are excluded from timing.
+
+GPU compilation uses `tenkai.build_rrt()` and the selected CUDA or HIP toolkit.
+The benchmark runs with the standard project dependencies; no bench extra is
+needed.
+
+## Results
+
+Results are written to `artifacts/rrtc-bench/results.json`; change the directory
+with `--output`. The report includes raw timings and success counts for every
+repeat, median batch time, attempts/s, **successful solves/s**, and success rate.
+Failed plans remain in the workload and count as attempts, not successes. The
+report also records the problem checksum, shuffle seed, input-order checksum,
+worker count, and planning settings.
+
+Times cover the synchronous Python API. tenkai reuses GPU buffers and
+includes input, result metadata, and packed path transfers to the CPU. Explicit
+`path()`/`paths()` calls are excluded. Every copy uses seed
+`42 + case index`, rather than an independent new seed.
+
+Planning uses step size 1.0, motion resolution 0.02, and
+`max_nodes = max_rounds = 8192`, with uniform sampling and L-infinity edge
+interpolation. Shortcutting is off.
+
+The Fetch model uses VAMP's 111 collision spheres: 97 participate in environment
+checks, with 48 self-collision link pairs (2,586 sphere pairs). Base spheres
+participate only in self-collision because they overlap the floor.
+`--urdf` and `--spheres` can override the registered model; the problem data
+must be compatible with that model.
 
 ## Problem set
 
-Problem sets are release assets, not tracked files. Each is registered in `PROBLEM_SETS` in
-`problems.py` with its release tag, sha256, and robot files; select one with
-`--problem-set NAME` (default `fetch`). `fetch` is
+The 1,024 Fetch cases share a start but have different goals and environments.
+There are 128 cases for each obstacle count from 1 to 8, mixing boxes, spheres,
+and cylinders with different sizes and poses, plus one ground plane per scene.
+The YAML is a release asset, downloaded with `gh` and checksum-verified on first
+use into `artifacts/rrtc-problems/fetch_problems.yaml`:
 <https://github.com/HiroIshida/tenkai/releases/download/bench-fetch-data-v1/fetch_problems.yaml>
 
-`compare_rrtc.py` downloads the set to `artifacts/rrtc-problems/` on first use, with `gh`,
-and checks it against the pinned sha256. To fetch it manually:
+To download it manually:
 
 ```sh
 mkdir -p artifacts/rrtc-problems
@@ -50,55 +69,30 @@ curl -L -o artifacts/rrtc-problems/fetch_problems.yaml \
 sha256sum artifacts/rrtc-problems/fetch_problems.yaml
 ```
 
-A regenerated or new set is published under a new tag (`bench-fetch-data-v2`, ...) and its
-`PROBLEM_SETS` entry is updated together; published tags are not overwritten.
+`--problems PATH` selects another YAML. Its fields are `start`, `multiplier`, and
+`problems`; each problem contains `goal` and `obstacles`. Joint vectors follow
+`collision.yaml`'s `control_joint_names`; obstacles use `tenkai.sdf` class names
+and fields. This benchmark's `--multiplier` overrides the YAML multiplier.
+Registered sets are defined in `problems.py`; changed datasets use new release
+tags and checksums rather than overwriting published assets.
 
-### Provenance
+The published Fetch cases were kept only if plainmp and tenkai solved them and
+both paths passed endpoint, joint-bound, self-collision, and environment checks
+along every edge at 0.005 resolution on HIP.
 
-The `fetch` set holds 1,024 problems (seed 42) kept only if both plainmp and tenkai solve
-them and both paths pass endpoint, joint-bound, self-collision, and environment-collision
-checks along every edge at 0.005 resolution. It was verified on HIP. Feasibility is
-established for the supplied Fetch model and collision settings.
-
-Times cover Python API calls for a batch after one warmup batch. plainmp solves
-sequentially and includes native planner creation and trajectory conversion;
-tenkai solves the batch in parallel, reuses GPU buffers, and assembles paths on
-the GPU. Its timing includes input/result-metadata transfers but not path
-retrieval to the CPU. Compilation and setup are excluded. Both planners replay
-fixed per-problem seeds for copies and timing repetitions. This measures the two Python
-interfaces, including their different overheads. A GPU for the selected backend is required.
-
-`compiler.py` reports code generation, nvcc/hipcc, and total `build_rrt()` wall time.
-Every repetition rebuilds; the first sample is retained. Python imports and GPU
-driver JIT are excluded. Only the selected toolkit and a compatible C++ compiler are
-required; no GPU is needed.
-
-Both scripts use FP32 with SFU trigonometric intrinsics and accept
-`--backend cuda|hip` (default `cuda`) and `--arch`
-(default `compute_75` for CUDA, `gfx1201` for HIP). For RX 9070 XT:
+## Compiler benchmark
 
 ```sh
-uv run python bench/compiler.py --backend hip --repeats 1
-uv run --extra bench python bench/compare_rrtc.py --backend hip --multiplier 50
+uv run --locked python bench/compiler.py --backend hip --repeats 3
 ```
 
-For larger batches, `--cpu-ms-per-problem MS` skips CPU solves and extrapolates
-linearly from a prior measured CPU median divided by its batch size. Use a
-baseline from the same machine, problem set, model, and planning settings. For
-example, measure `--multiplier 1`, divide the CPU median by 1,024, and supply that
-value with `--multiplier 50 --cpu-ms-per-problem MS`.
-Historical single-problem timings are not comparable to this varied set.
-The report keeps `plainmp_ms` empty and stores the estimate separately as
-`plainmp_estimated_ms`, alongside the supplied `plainmp_ms_per_problem`.
-It also records the problem file's SHA-256, distinct problem count, and multiplier.
+`compiler.py` measures code generation, native compilation, and total
+`build_rrt()` time. Every repetition rebuilds, retaining the first sample.
+Python imports and GPU driver JIT are excluded; a GPU is not required.
+Outputs default to `artifacts/compiler-bench/`. Both scripts accept `--arch`
+(default `compute_75` for CUDA or `gfx1201` for HIP).
 
-`--urdf` and `--spheres` override the model file paths;
-the planning benchmark's start, goal, and scene are specific to Fetch.
-JSON results and generated builds go to `artifacts/rrtc-bench/` or
-`artifacts/compiler-bench/`, configurable with `--output`.
-Each build contains `rrt/bindings.cu`, the separate planner headers under `rrt/`,
-and shared collision headers under `collision/`. The compiler timing includes
-writing this source tree and compiling its normal C++ includes.
+## Historical self-collision comparison
 
 The historical self collision comparison compiled variants with and without the
 link broad phase, leaving external collision identical. It compared 32,768 random

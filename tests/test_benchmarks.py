@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
+import numpy as np
 import pytest
 import tyro
 
@@ -20,15 +21,13 @@ SPHERES = ROOT / "assets/fetch/collision.yaml"
 
 @pytest.fixture
 def compare(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
-    pytest.importorskip("plainmp", reason="install the bench extra for plainmp integration tests")
+    monkeypatch.setitem(sys.modules, "vamp_baseline", None)
     monkeypatch.syspath_prepend(str(ROOT / "bench"))
     return importlib.import_module("compare_rrtc")
 
 
 @pytest.mark.parametrize("script", ["compiler.py", "compare_rrtc.py"])
 def test_script_help(script: str, tmp_path: Path) -> None:
-    if script == "compare_rrtc.py":
-        pytest.importorskip("plainmp")
     result = subprocess.run(
         [sys.executable, str(ROOT / "bench" / script), "--help"],
         cwd=tmp_path,
@@ -75,15 +74,45 @@ def test_standalone_benchmark_report(
     assert report["median_seconds"] == sample
 
 
-@pytest.mark.parametrize("successes", [[1], [2, 1]])
-def test_failed_solve_is_not_reported_as_speedup(compare: ModuleType, successes: list[int]) -> None:
-    results = iter(successes)
-    with pytest.raises(RuntimeError, match="warmup|solved 1/2"):
-        compare.measure(lambda: next(results), batch=2, repeats=1)
+def test_throughput_counts_successes_and_excludes_warmup(
+    compare: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    counts = iter([2, 1, 0])
+    clock = iter([1.0, 1.1, 2.0, 2.2])
+    monkeypatch.setattr(compare.time, "perf_counter", lambda: next(clock))
+    report = compare.measure(lambda: next(counts), repeats=2).report(batch=2)
+    assert report["successes"] == [1, 0]
+    assert report["milliseconds"] == pytest.approx([100, 200])
+    assert report["success_rate"] == 0.25
+    assert report["successes_per_second"] == pytest.approx(5)
+    assert report["attempts_per_second"] == pytest.approx(2 / 0.15)
 
 
-@pytest.mark.parametrize("value", ["0", "-1", "nan", "inf"])
-def test_invalid_cpu_estimate(compare: ModuleType, value: str) -> None:
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--multiplier", "0"],
+        ["--batch-size", "0"],
+        ["--batch-size", str(2**32)],
+        ["--shuffle-seed", "-1"],
+        ["--repeats", "0"],
+    ],
+)
+def test_invalid_benchmark_settings(compare: ModuleType, args: list[str]) -> None:
     with pytest.raises(SystemExit) as failure:
-        tyro.cli(compare.main, args=["--cpu-ms-per-problem", value])
+        tyro.cli(compare.main, args=args)
     assert failure.value.code == 2
+
+
+def test_shuffle_preserves_problem_inputs_and_seeds(compare: ModuleType) -> None:
+    ids = np.tile(np.arange(16, dtype=np.uint32), 8)
+    starts = ids[:, None].astype(np.float64)
+    batch = compare.Batch(starts, starts + 100, ids, ids.astype(np.uint64) + 42)
+    shuffled = batch.shuffled(42)
+    assert not np.array_equal(shuffled.ids, ids)
+    np.testing.assert_array_equal(np.sort(shuffled.ids), np.sort(ids))
+    np.testing.assert_array_equal(shuffled.starts[:, 0], shuffled.ids)
+    np.testing.assert_array_equal(shuffled.goals[:, 0], shuffled.ids + 100)
+    np.testing.assert_array_equal(shuffled.seeds, shuffled.ids + 42)
+    np.testing.assert_array_equal(shuffled.ids, batch.shuffled(42).ids)
+    np.testing.assert_array_equal(batch.ids, ids)
