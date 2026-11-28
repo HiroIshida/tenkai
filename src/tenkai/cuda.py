@@ -251,6 +251,11 @@ def collision_function(
         )
         body += link_collision_body(emitter, spheres, geometry, mode)
         body += "    return collision;\n"
+        if mode.vote:
+            # Half the votes save collectives; hits stay OR-ed into the return
+            # value, which the caller votes on.
+            first, *rest = body.split(mode.vote)
+            body = first + "".join(mode.vote * (i % 2) + part for i, part in enumerate(rest))
     else:
         body = "    return false;\n"
 
