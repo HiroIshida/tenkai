@@ -610,3 +610,11 @@ def test_batch_size_does_not_change_results(compiled: RRTBuild) -> None:
             solved.append((results, [path.tolist() for path in planner.paths()]))
     assert solved[0] == solved[1]
 
+
+@pytest.mark.gpu
+def test_paths_longer_than_the_first_output_allocation(compiled: RRTBuild) -> None:
+    config = RRTConfig(step_size=0.01, goal_bias=1.0)
+    with compiled.planner([], config=config) as planner:
+        result = planner.solve([[-0.75, -0.75]], [[0.75, 0.75]], [0], [42])[0]
+        assert result["path_length"] > 64
+        assert len(planner.path(0)) == result["path_length"]
