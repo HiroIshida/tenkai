@@ -87,6 +87,7 @@ struct RrtcState {
 template <unsigned Types = AllTypes>
 __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
                                             size_t id,
+                                            size_t worker,
                                             const RrtSpace& space,
                                             Scene scene,
                                             tenkai::RrtConfig config,
@@ -100,10 +101,10 @@ __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
 
   const uint32_t lane = threadIdx.x % 32;
   const RrtProblem& problem = problems[id];
-  Scalar* nodes = all_nodes + id * config.max_nodes * rrt_dimension;
-  uint32_t* parents = all_parents + id * config.max_nodes;
-  RrtTree* trees = all_trees + id * config.max_nodes;
-  uint32_t* path = all_paths + id * config.max_nodes;
+  Scalar* nodes = all_nodes + worker * config.max_nodes * rrt_dimension;
+  uint32_t* parents = all_parents + worker * config.max_nodes;
+  RrtTree* trees = all_trees + worker * config.max_nodes;
+  uint32_t* path = all_paths + worker * config.max_nodes;
 
   RrtCandidate& candidate = state.candidate;
   tenkai::RrtResult& result = state.result;
@@ -300,6 +301,7 @@ template <unsigned Types = tenkai_f32::AllTypes>
 __global__ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks) void tenkai_rrtc(
     const tenkai_f32::RrtProblem* problems,
     size_t problem_count,
+    size_t worker_count,
     tenkai_f32::RrtSpace space,
     tenkai_f32::Scene scene,
     tenkai::RrtConfig config,
@@ -316,6 +318,11 @@ __global__ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks) void tenkai_rrtc(
   __shared__ RrtcState states[4];
   __shared__ ShortcutState shortcuts[4];
   auto& state = states[threadIdx.x / 32];
+  // Each warp is a worker that owns one slot of search storage.
+  const size_t worker = size_t(blockIdx.x) * 4 + threadIdx.x / 32;
+  if (worker >= worker_count) {
+    return;
+  }
 
   // A finished plan must not strand its warp behind another plan in the block.
   for (;;) {
@@ -328,15 +335,15 @@ __global__ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks) void tenkai_rrtc(
       return;
     }
 
-    rrtc_search<Types>(problems, id, space, scene, config, all_nodes,
+    rrtc_search<Types>(problems, id, worker, space, scene, config, all_nodes,
                        all_parents, all_trees, all_paths, state, preparation);
     __syncwarp();
 
-    const uint32_t length =
-        emit_path(paths, id, problems[id],
-                  all_nodes + id * config.max_nodes * rrt_dimension,
-                  all_paths + id * config.max_nodes, state.result.path_length,
-                  space, scene, shortcut, shortcuts[threadIdx.x / 32]);
+    const uint32_t length = emit_path(
+        paths, id, problems[id],
+        all_nodes + worker * config.max_nodes * rrt_dimension,
+        all_paths + worker * config.max_nodes, state.result.path_length, space,
+        scene, shortcut, shortcuts[threadIdx.x / 32]);
     if (threadIdx.x % 32 == 0) {
       tenkai::RrtResult result = state.result;
       result.path_length = length;

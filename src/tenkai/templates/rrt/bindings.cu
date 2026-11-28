@@ -50,6 +50,7 @@ struct Context {
 
   Context(const tenkai::RrtConfig& config,
           size_t problems,
+          size_t workers,
           HostArray<model::Environment> host_environments,
           HostArray<model::Box> host_boxes,
           HostArray<model::Sphere> host_spheres,
@@ -83,7 +84,7 @@ struct Context {
     scene.grounds = grounds.data();
     planner.reset(new model::RrtPlanner(config, space, scene,
                                         host_environments.count, problems,
-                                        host_environments.data));
+                                        host_environments.data, workers));
   }
 };
 
@@ -103,6 +104,7 @@ extern "C" const char* rrt_error() {
 
 extern "C" int rrtc_create_scene(const tenkai::RrtConfig* config,
                                  uint32_t problems,
+                                 uint32_t workers,
                                  uint32_t environment_count,
                                  const model::Environment* environments,
                                  const model::Box* boxes,
@@ -122,16 +124,16 @@ extern "C" int rrtc_create_scene(const tenkai::RrtConfig* config,
     }
     *output = nullptr;
 
-    if (!config || !problems || !environment_count || !lower || !upper ||
-        !resolution) {
+    if (!config || !problems || !workers || !environment_count || !lower ||
+        !upper || !resolution) {
       throw std::invalid_argument("invalid RRT creation arguments");
     }
 
     const size_t ground_count = model::has_ground ? environment_count : 0;
-    *output = new Context(*config, problems, {environments, environment_count},
-                          {boxes, box_count}, {spheres, sphere_count},
-                          {cylinders, cylinder_count}, {grounds, ground_count},
-                          lower, upper, resolution);
+    *output = new Context(*config, problems, workers,
+                          {environments, environment_count}, {boxes, box_count},
+                          {spheres, sphere_count}, {cylinders, cylinder_count},
+                          {grounds, ground_count}, lower, upper, resolution);
   });
 }
 
