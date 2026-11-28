@@ -8,7 +8,8 @@ __global__ void reference_rrtc(
     const m::RrtPreparation* preparation) {
     __shared__ m::RrtcState state;
     m::rrtc_search(problems, blockIdx.x, space, scene, config, nodes, parents, trees,
-                   paths, results, state, preparation);
+                   paths, state, preparation);
+    if (threadIdx.x == 0) results[blockIdx.x] = state.result;
 }
 
 class ReferencePlanner {

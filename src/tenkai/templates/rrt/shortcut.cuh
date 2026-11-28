@@ -13,13 +13,6 @@ struct ShortcutConfig {
 }  // namespace tenkai
 
 namespace tenkai_f32 {
-struct ShortcutProblem {
-  size_t offset;
-  uint32_t length;
-  uint32_t environment_id;
-  uint64_t seed;
-};
-
 struct ShortcutPoint {
   Scalar q[rrt_dimension];
   uint32_t left;
@@ -230,24 +223,6 @@ __device__ inline uint32_t shortcut_path(Scalar* path,
     __syncwarp();
   }
   return length;
-}
-// One 32-thread block per path.
-__global__ void tenkai_shortcut(Scalar* paths,
-                                double* distances,
-                                const ShortcutProblem* problems,
-                                RrtSpace space,
-                                Scene scene,
-                                tenkai::ShortcutConfig config,
-                                uint32_t* lengths) {
-  __shared__ ShortcutState state;
-  const ShortcutProblem problem = problems[blockIdx.x];
-  const uint32_t length = shortcut_path(
-      paths + problem.offset * rrt_dimension, distances + problem.offset,
-      problem.length, problem.environment_id, problem.seed, space, scene,
-      config, state);
-  if (threadIdx.x == 0) {
-    lengths[blockIdx.x] = length;
-  }
 }
 }  // namespace tenkai_f32
 #endif
