@@ -98,33 +98,32 @@ class PathBatch {
       return false;
     }
 
+    // One copy of the packed paths serves every later path() call.
     offsets_.download(host_offsets_.data(), host_offsets_.size());
+    host_coordinates_.resize(storage_product(used, rrt_dimension));
+    coordinates_.download(host_coordinates_.data(), host_coordinates_.size());
     vertices_ = 0;
     for (size_t p = 0; p < results.size(); ++p) {
       lengths_[p] = results[p].path_length;
       vertices_ += lengths_[p];
     }
-    used_vertices_ = used;
     return true;
   }
 
   std::vector<Scalar> path(size_t problem) const {
-    std::vector<Scalar> result(size_t(lengths_.at(problem)) * rrt_dimension);
-    coordinates_.download(result.data(), result.size(),
-                          host_offsets_[problem] * rrt_dimension);
-    return result;
+    const auto begin =
+        host_coordinates_.begin() + host_offsets_.at(problem) * rrt_dimension;
+    return {begin, begin + size_t(lengths_[problem]) * rrt_dimension};
   }
 
   size_t length() const { return vertices_; }
 
   std::vector<Scalar> paths() const {
-    std::vector<Scalar> stored(storage_product(used_vertices_, rrt_dimension));
-    coordinates_.download(stored.data(), stored.size());
-
     std::vector<Scalar> result;
     result.reserve(storage_product(vertices_, rrt_dimension));
     for (size_t p = 0; p < lengths_.size(); ++p) {
-      const auto begin = stored.begin() + host_offsets_[p] * rrt_dimension;
+      const auto begin =
+          host_coordinates_.begin() + host_offsets_[p] * rrt_dimension;
       result.insert(result.end(), begin,
                     begin + size_t(lengths_[p]) * rrt_dimension);
     }
@@ -142,13 +141,13 @@ class PathBatch {
 
   uint32_t max_nodes_;
   size_t capacity_ = 0;
-  size_t used_vertices_ = 0;
   size_t vertices_ = 0;
   DeviceBuffer<Scalar> coordinates_;
   DeviceBuffer<double> distances_;
   DeviceBuffer<unsigned long long> offsets_;
   DeviceBuffer<unsigned long long> used_{1};
   std::vector<unsigned long long> host_offsets_;
+  std::vector<Scalar> host_coordinates_;
   std::vector<uint32_t> lengths_;
 };
 }  // namespace tenkai_f32
