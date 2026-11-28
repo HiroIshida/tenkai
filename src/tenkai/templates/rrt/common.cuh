@@ -27,6 +27,16 @@ struct RrtProblem {
 
 enum class RrtTree : uint8_t { Start, Goal };
 
+// Lane 0's value; on HIP it lands in a scalar register, so code derived from
+// it can use scalar loads and branches.
+__device__ __forceinline__ uint32_t warp_broadcast(uint32_t value) {
+#ifdef __HIPCC__
+  return __builtin_amdgcn_readfirstlane(value);
+#else
+  return __shfl_sync(0xffffffffu, value, 0);
+#endif
+}
+
 struct RrtNearestCache {
   uint32_t node;
   uint32_t scanned;
