@@ -6,6 +6,8 @@
 #include <cuda_runtime.h>
 #include <stdexcept>
 #else
+#define __noinline__ __attribute__((noinline))
+#define __forceinline__ inline __attribute__((always_inline))
 #define __device__
 #define __global__
 // Host tests check generated arithmetic; intrinsic accuracy is tested on GPUs.
