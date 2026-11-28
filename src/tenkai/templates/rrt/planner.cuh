@@ -125,12 +125,15 @@ class RrtPlanner {
   template <unsigned Types>
   void launch_search(const PathOutput& output,
                      const tenkai::ShortcutConfig& shortcut) {
-    tenkai_rrtc<Types>
-        <<<static_cast<unsigned int>((worker_count_ - 1) / 4 + 1), 128>>>(
-            problems_.data(), problem_count_, worker_count_, space_, scene_,
-            config_, nodes_.data(), parents_.data(), trees_.data(),
-            paths_.data(), results_.data(), preparation_.data(),
-            next_problem_.data(), output, shortcut);
+    const bool zero =
+        std::all_of(space_.reference, space_.reference + rrt_fk_dof,
+                    [](Scalar value) { return value == 0.F; });
+    auto kernel = zero ? tenkai_rrtc<Types, true> : tenkai_rrtc<Types, false>;
+    kernel<<<static_cast<unsigned int>((worker_count_ - 1) / 4 + 1), 128>>>(
+        problems_.data(), problem_count_, worker_count_, space_, scene_,
+        config_, nodes_.data(), parents_.data(), trees_.data(), paths_.data(),
+        results_.data(), preparation_.data(), next_problem_.data(), output,
+        shortcut);
   }
 
   static tenkai::RrtConfig checked_config(const tenkai::RrtConfig& config,
@@ -148,9 +151,13 @@ class RrtPlanner {
     cuda_check(cudaGetDeviceProperties(&properties, device),
                "get CUDA properties");
     const void* kernels[] = {
-        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes>),
-        reinterpret_cast<const void*>(tenkai_rrtc<rrt_specialized_types>)};
-    const size_t kernel_count = rrt_specialized_types == AllTypes ? 1 : 2;
+        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, false>),
+        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, true>),
+        reinterpret_cast<const void*>(
+            tenkai_rrtc<rrt_specialized_types, false>),
+        reinterpret_cast<const void*>(
+            tenkai_rrtc<rrt_specialized_types, true>)};
+    const size_t kernel_count = rrt_specialized_types == AllTypes ? 2 : 4;
     for (size_t i = 0; i < kernel_count; ++i) {
       cudaFuncAttributes attributes;
       cuda_check(cudaFuncGetAttributes(&attributes, kernels[i]),

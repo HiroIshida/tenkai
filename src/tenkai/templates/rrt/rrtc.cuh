@@ -297,7 +297,7 @@ extern "C" __global__ void tenkai_rrtc_prepare(
   preparation[id] = initial;
 }
 
-template <unsigned Types = tenkai_f32::AllTypes>
+template <unsigned Types = tenkai_f32::AllTypes, bool ZeroReference = false>
 __global__ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks) void tenkai_rrtc(
     const tenkai_f32::RrtProblem* problems,
     size_t problem_count,
@@ -315,6 +315,13 @@ __global__ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks) void tenkai_rrtc(
     tenkai_f32::PathOutput paths,
     tenkai::ShortcutConfig shortcut) {
   using namespace tenkai_f32;
+  // Constant zeros let the compiler fold fixed joints out of kinematics.
+  if (ZeroReference) {
+#pragma unroll
+    for (uint32_t d = 0; d < rrt_fk_dof; ++d)
+      space.reference[d] = 0.F;
+  }
+
   __shared__ RrtcState states[4];
   __shared__ ShortcutState shortcuts[4];
   auto& state = states[threadIdx.x / 32];
