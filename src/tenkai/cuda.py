@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import assert_never
 
-from tenkai.dag import Binary, BinaryOp, Constant, Dag, Input, Optimization, Trig
+from tenkai.dag import Binary, BinaryOp, Constant, Dag, Input, Optimization, Trig, dependencies
 from tenkai.ids import JointId, NodeId
 from tenkai.layout import cpp_layout_asserts
 from tenkai.modeling import (
@@ -62,6 +62,21 @@ def template(name: str, replacements: Sequence[tuple[str, str | int]] = ()) -> s
     return source
 
 
+def node_expression(dag: Dag, index: NodeId, input_name: str) -> str:
+    node = dag.nodes[index]
+    match node:
+        case Constant(value):
+            return number(value) + "f"
+        case Input(joint):
+            return f"{input_name}[{joint}]"
+        case Trig(op, angle):
+            return f"__{op.value}f(v{angle})"
+        case Binary(op, a, b):
+            operator = {BinaryOp.ADD: "+", BinaryOp.SUB: "-", BinaryOp.MUL: "*"}[op]
+            return f"v{a} {operator} v{b}"
+    assert_never(node)
+
+
 class DagEmitter:
     def __init__(
         self,
@@ -70,13 +85,12 @@ class DagEmitter:
         dof: int,
         outputs: Sequence[NodeId],
         options: Options,
-        groups: Sequence[Sequence[NodeId]] | None = None,
     ) -> None:
         self.name = name
         self.dag = dag
         self.dof = dof
         self.options = options
-        self.schedule = schedule(dag, outputs, options.live_budget, groups)
+        self.schedule = schedule(dag, outputs, options.live_budget)
 
     def source(self) -> str:
         count = self.schedule.output_count
@@ -91,18 +105,7 @@ class DagEmitter:
         )
 
     def expression(self, index: NodeId, input_name: str) -> str:
-        node = self.dag.nodes[index]
-        match node:
-            case Constant(value):
-                return number(value) + "f"
-            case Input(joint):
-                return f"{input_name}[{joint}]"
-            case Trig(op, angle):
-                return f"__{op.value}f(v{angle})"
-            case Binary(op, a, b):
-                operator = {BinaryOp.ADD: "+", BinaryOp.SUB: "-", BinaryOp.MUL: "*"}[op]
-                return f"v{a} {operator} v{b}"
-        assert_never(node)
+        return node_expression(self.dag, index, input_name)
 
     def body(
         self,
@@ -143,59 +146,6 @@ def generate_centers_kernel(
     return emitter.source()
 
 
-def sphere_batch_collision(
-    spheres: Sequence[Sphere],
-    start: int,
-    *,
-    ground: bool,
-    specialize_types: bool = False,
-    bound: str | None = None,
-) -> str:
-    source: list[str] = []
-
-    primitives = [
-        ("Box", "boxes"),
-        ("Sphere", "spheres"),
-        ("Cylinder", "cylinders"),
-    ]
-    if ground:
-        primitives.append(("Ground", "grounds"))
-
-    for primitive, field in primitives:
-        if primitive == "Ground":
-            source.append(
-                "    {\n"
-                "        const tenkai_f32::Ground& obstacle = "
-                "scene.grounds[environment_id];\n"
-            )
-        else:
-            count = f"environment.{field}.count"
-            if specialize_types:
-                count = f"(Types & tenkai_f32::{primitive}Type ? {count} : 0)"
-            source.append(
-                "#ifdef __CUDACC__\n"
-                "    #pragma unroll 1\n"
-                "#endif\n"
-                f"    for (size_t i = 0; i < {count}; ++i) {{\n"
-                f"        const tenkai_f32::{primitive}& obstacle = "
-                f"scene.{field}[environment.{field}.offset + i];\n"
-            )
-            # One nearby obstacle passes the scene-wide bound test; skip the far ones.
-            if bound is not None:
-                source.append(
-                    f"        if (!tenkai_f32::may_intersect(obstacle, {bound})) continue;\n"
-                )
-
-        for index, sphere in enumerate(spheres, start):
-            source.append(
-                "        collision |= tenkai_f32::intersects"
-                f"(obstacle, center{index}, {number(sphere.radius)}f);\n"
-            )
-        source.append("    }\n")
-
-    return "".join(source)
-
-
 @dataclass(frozen=True)
 class CollisionMode:
     """Source text that differs between scalar and warp-cooperative collision functions."""
@@ -225,6 +175,153 @@ WARP = CollisionMode(
     typed_counts=True,
 )
 
+# Relative cost of one sphere test, used only to choose between inlining and
+# calling a leaf.
+TEST_COSTS = {"Box": 45, "Sphere": 14, "Cylinder": 44, "Ground": 2}
+SELF_TEST_COST = 14
+# An inlined leaf's temporaries add to its caller's register demand, so larger
+# leaves are called instead.
+INLINE_COST_LIMIT = 100
+
+
+class CollisionLeaves:
+    """Sphere tests as device functions of the link poses they read.
+
+    Sphere centers are computed inside the leaf, so they never occupy registers
+    in the caller. Leaves are shared by every collision function of a source.
+    """
+
+    def __init__(self, geometry: CollisionDag) -> None:
+        self.geometry = geometry
+        self.parameters: dict[str, list[NodeId]] = {}
+        self.definitions: list[str] = []
+
+    def obstacle(self, kind: str, spheres: Sequence[int]) -> str:
+        name = f"tenkai_leaf_{kind.lower()}_" + "_".join(map(str, spheres))
+        if name not in self.parameters:
+            tests = "".join(
+                f"    collision |= tenkai_f32::intersects(obstacle, {self.center(i)}, "
+                f"{self.radius(i)});\n"
+                for i in spheres
+            )
+            parameter = f"const tenkai_f32::{kind}& obstacle"
+            self.define(name, spheres, parameter, tests, TEST_COSTS[kind] * len(spheres))
+        return self.call(name, ["obstacle"])
+
+    def self_pair(self, first: int, second: int, a: Sequence[int], b: Sequence[int]) -> str:
+        name = f"tenkai_leaf_self_{first}_{second}"
+        if name not in self.parameters:
+            tests = "".join(
+                f"    {{ const tenkai_f32::Sphere self_sphere = {{{self.center(i)}, "
+                f"{self.radius(i)}}};\n"
+                + "".join(
+                    f"    collision |= tenkai_f32::intersects(self_sphere, {self.center(j)}, "
+                    f"{self.radius(j)});\n"
+                    for j in b
+                )
+                + "    }\n"
+                for i in a
+            )
+            cost = SELF_TEST_COST * len(a) * len(b)
+            self.define(name, [*a, *b], "", tests, cost)
+        return self.call(name, [])
+
+    def center(self, sphere: int) -> str:
+        return point_expression(self.geometry.centers[sphere])
+
+    def radius(self, sphere: int) -> str:
+        return number(self.geometry.spheres[sphere].radius) + "f"
+
+    def define(
+        self, name: str, spheres: Sequence[int], parameter: str, tests: str, test_cost: int
+    ) -> None:
+        dag = self.geometry.dag
+        poses: set[NodeId] = set()
+        for sphere in spheres:
+            pose = self.geometry.poses[self.geometry.spheres[sphere].link_index]
+            poses.update((*pose.translation, *pose.rotation))
+
+        inputs: list[NodeId] = []
+        lines: list[str] = []
+        visited: set[NodeId] = set()
+        cost = test_cost
+
+        def emit(index: NodeId) -> None:
+            nonlocal cost
+            if index in visited:
+                return
+            visited.add(index)
+            node = dag.nodes[index]
+            if not isinstance(node, Constant) and (index in poses or isinstance(node, Input)):
+                inputs.append(index)
+                return
+            for dependency in dependencies(node):
+                emit(dependency)
+            lines.append(f"    const float v{index} = {node_expression(dag, index, 'q')};\n")
+            cost += not isinstance(node, Constant)
+
+        for sphere in spheres:
+            for node in self.geometry.centers[sphere]:
+                emit(node)
+
+        parameters = [parameter] if parameter else []
+        parameters.extend(f"float v{node}" for node in inputs)
+        qualifier = "__noinline__" if cost > INLINE_COST_LIMIT else "__forceinline__"
+        self.parameters[name] = inputs
+        self.definitions.append(
+            f"\n__device__ {qualifier} bool {name}({', '.join(parameters)}) {{\n"
+            "    bool collision = false;\n"
+            f"{''.join(lines)}{tests}"
+            "    return collision;\n}\n"
+        )
+
+    def call(self, name: str, arguments: list[str]) -> str:
+        # Pose values are defined by the caller; bare joint inputs are not.
+        for node in self.parameters[name]:
+            match self.geometry.dag.nodes[node]:
+                case Input(joint):
+                    arguments.append(f"q[{joint}]")
+                case _:
+                    arguments.append(f"v{node}")
+        return f"    collision |= {name}({', '.join(arguments)});\n"
+
+
+def sphere_batch_collision(
+    leaves: CollisionLeaves,
+    spheres: Sequence[int],
+    *,
+    ground: bool,
+    specialize_types: bool = False,
+    bound: str | None = None,
+) -> str:
+    source: list[str] = []
+    for primitive, field in (("Box", "boxes"), ("Sphere", "spheres"), ("Cylinder", "cylinders")):
+        count = f"environment.{field}.count"
+        if specialize_types:
+            count = f"(Types & tenkai_f32::{primitive}Type ? {count} : 0)"
+        source.append(
+            "#ifdef __CUDACC__\n"
+            "    #pragma unroll 1\n"
+            "#endif\n"
+            f"    for (size_t i = 0; i < {count}; ++i) {{\n"
+            f"        const tenkai_f32::{primitive}& obstacle = "
+            f"scene.{field}[environment.{field}.offset + i];\n"
+        )
+        # One nearby obstacle passes the scene-wide bound test; skip the far ones.
+        if bound is not None:
+            source.append(f"        if (!tenkai_f32::may_intersect(obstacle, {bound})) continue;\n")
+        source.append(leaves.obstacle(primitive, spheres))
+        source.append("    }\n")
+
+    if ground:
+        source.append(
+            "    {\n"
+            "        const tenkai_f32::Ground& obstacle = scene.grounds[environment_id];\n"
+            + leaves.obstacle("Ground", spheres)
+            + "    }\n"
+        )
+    return "".join(source)
+
 
 def collision_definition(name: str, qualifier: str, body: str, mode: CollisionMode) -> str:
     return (
@@ -236,9 +333,12 @@ def collision_definition(name: str, qualifier: str, body: str, mode: CollisionMo
 
 
 def collision_function(
-    emitter: DagEmitter,
-    spheres: Sequence[Sphere],
+    name: str,
     geometry: CollisionDag,
+    dof: int,
+    spheres: Sequence[int],
+    leaves: CollisionLeaves,
+    options: Options,
     qualifier: str,
     mode: CollisionMode = SCALAR,
 ) -> str:
@@ -247,9 +347,8 @@ def collision_function(
             "    const tenkai_f32::Environment environment = "
             "scene.environments[environment_id];\n"
             "    bool collision = false;\n"
-            "    tenkai_f32::Vec3 center;\n"
         )
-        body += link_collision_body(emitter, spheres, geometry, mode)
+        body += link_collision_body(geometry, dof, spheres, leaves, options, mode)
         body += "    return collision;\n"
         if mode.vote:
             # Half the votes save collectives; hits stay OR-ed into the return
@@ -259,80 +358,61 @@ def collision_function(
     else:
         body = "    return false;\n"
 
-    return collision_definition(emitter.name, qualifier, body, mode)
+    return collision_definition(name, qualifier, body, mode)
 
 
 def link_collision_body(
-    emitter: DagEmitter,
-    spheres: Sequence[Sphere],
     geometry: CollisionDag,
+    dof: int,
+    spheres: Sequence[int],
+    leaves: CollisionLeaves,
+    options: Options,
     mode: CollisionMode,
 ) -> str:
     links: dict[int, list[int]] = {}
-    for index, sphere in enumerate(spheres):
-        if sphere.link_index in geometry.rules.self_only_links:
-            continue
-        links.setdefault(sphere.link_index, []).append(index)
+    for index in spheres:
+        link = geometry.spheres[index].link_index
+        if link not in geometry.rules.self_only_links:
+            links.setdefault(link, []).append(index)
 
     pose_outputs: list[NodeId] = []
     for link in links:
         pose = geometry.poses[link]
         pose_outputs.extend((*pose.translation, *pose.rotation))
-    pose_emitter = DagEmitter("", emitter.dag, emitter.dof, pose_outputs, emitter.options)
+    pose_emitter = DagEmitter("", geometry.dag, dof, pose_outputs, options)
     source = [pose_emitter.body("q", lambda _index, _node: "")]
     cached = {step.node for step in pose_emitter.schedule.steps if isinstance(step, Evaluate)}
 
-    outputs = [step.node for step in emitter.schedule.steps if isinstance(step, Store)]
     for link, indices in links.items():
-        members = [spheres[index] for index in indices]
-        groups = [outputs[index * 3 : index * 3 + 3] for index in indices]
-        points = [node for group in groups for node in group]
-        link_emitter = DagEmitter("", emitter.dag, emitter.dof, points, emitter.options, groups)
         bound = geometry.bounds.get(link)
-        link_cached = cached.copy()
         source.append("    {\n")
         if bound is not None:
-            bound_emitter = DagEmitter("", emitter.dag, emitter.dof, bound.center, emitter.options)
+            bound_emitter = DagEmitter("", geometry.dag, dof, bound.center, options)
             source.append(bound_emitter.body("q", lambda _index, _node: "", cached))
-            link_cached.update(
-                step.node for step in bound_emitter.schedule.steps if isinstance(step, Evaluate)
-            )
             source.append(link_bound_definition(geometry, link, "enclosing"))
             source.append(
                 f"    if (tenkai_f32::may_intersect{mode.type_argument}"
                 "(scene, environment_id, enclosing)) {\n"
             )
-
-        def store(index: int, value: NodeId) -> str:
-            axis = "xyz"[index % 3]
-            text = f"    center.{axis} = v{value};\n"
-            if index % 3 != 2:
-                return text
-
-            text += f"    const tenkai_f32::Vec3 center{index // 3} = center;\n"
-            end = index // 3 + 1
-            batch_size = emitter.options.sphere_batch_size
-            if end % batch_size == 0 or end == len(members):
-                start = (end - 1) // batch_size * batch_size
-                text += sphere_batch_collision(
-                    members[start:end],
-                    start,
-                    ground=emitter.options.ground,
+        for start in range(0, len(indices), options.sphere_batch_size):
+            source.append(
+                sphere_batch_collision(
+                    leaves,
+                    indices[start : start + options.sphere_batch_size],
+                    ground=options.ground,
                     specialize_types=mode.typed_counts,
                     bound="enclosing" if bound is not None else None,
                 )
-                text += mode.lane_exit
-                if bound is None:
-                    text += mode.vote
-            return text
-
-        source.append(link_emitter.body("q", store, link_cached))
+            )
+            source.append(mode.lane_exit)
+            if bound is None:
+                source.append(mode.vote)
         if bound is not None:
             source.append("    }\n")
             # Skipped lanes must rejoin before a vote using the caller's mask.
             source.append(mode.vote)
         source.append("    }\n")
-    source.append(self_collision_body(emitter, geometry, cached, mode))
+    source.append(self_collision_body(geometry, dof, leaves, cached, options, mode))
     return "".join(source)
 
 
@@ -348,9 +428,11 @@ def link_bound_definition(geometry: CollisionDag, link: int, name: str) -> str:
 
 
 def self_collision_body(
-    emitter: DagEmitter,
     geometry: CollisionDag,
+    dof: int,
+    leaves: CollisionLeaves,
     cached: set[NodeId],
+    options: Options,
     mode: CollisionMode,
 ) -> str:
     pairs = geometry.rules.self_pairs
@@ -370,9 +452,8 @@ def self_collision_body(
         bound = geometry.bounds.get(link)
         shared_outputs.extend(bound.center if bound else geometry.centers[members[link][0]])
 
-    shared = DagEmitter("", emitter.dag, emitter.dof, shared_outputs, emitter.options)
+    shared = DagEmitter("", geometry.dag, dof, shared_outputs, options)
     source.append(shared.body("q", lambda _index, _node: "", cached))
-    cached = cached | {step.node for step in shared.schedule.steps if isinstance(step, Evaluate)}
     for link in links:
         name = f"self_bound_{link}"
         if link in geometry.bounds:
@@ -386,47 +467,13 @@ def self_collision_body(
     # Moving-only filters cover external obstacles.
     # Every self pair remains active, including pairs with a fixed link.
     for a, b in pairs:
-        source.append("    {\n")
         source.append(f"    if (tenkai_f32::may_intersect(self_bound_{a}, self_bound_{b})) {{\n")
-        indices = members[a] + members[b]
-        outputs = [node for i in indices for node in geometry.centers[i]]
-        narrow = DagEmitter("", emitter.dag, emitter.dof, outputs, emitter.options)
-        source.append(narrow.body("q", lambda _index, _node: "", cached))
-
-        for i in members[a]:
-            center = point_expression(geometry.centers[i])
-            radius = number(geometry.spheres[i].radius)
-            source.append("    {\n")
-            source.append(f"    const tenkai_f32::Sphere self_sphere = {{{center}, {radius}f}};\n")
-            for j in members[b]:
-                center = point_expression(geometry.centers[j])
-                radius = number(geometry.spheres[j].radius)
-                source.append(
-                    f"    collision |= tenkai_f32::intersects(self_sphere, {center}, {radius}f);\n"
-                )
-            source.append(mode.lane_exit)
-            source.append("    }\n")
-        source.append("    }\n")
+        source.append(leaves.self_pair(a, b, members[a], members[b]))
+        source.append(mode.lane_exit)
         source.append("    }\n")
         # All lanes rejoin after their broad-phase branch before voting.
         source.append(mode.vote)
     return "".join(source)
-
-
-def prepare_collision(
-    kin: KinematicModel, spheres: Sequence[Sphere], options: Options, rules: SelfCollisionRules
-) -> tuple[DagEmitter, CollisionDag]:
-    geometry = collision_expressions(kin, spheres, options.optimization, rules)
-    outputs = [node for center in geometry.centers for node in center]
-    emitter = DagEmitter(
-        "tenkai_collision_one",
-        geometry.dag,
-        len(kin.joints),
-        outputs,
-        options,
-        geometry.centers,
-    )
-    return emitter, geometry
 
 
 def generate_collision_function(
@@ -436,11 +483,21 @@ def generate_collision_function(
     *,
     rules: SelfCollisionRules = SelfCollisionRules(),
 ) -> str:
-    emitter, geometry = prepare_collision(kin, spheres, options, rules)
+    geometry = collision_expressions(kin, spheres, options.optimization, rules)
+    leaves = CollisionLeaves(geometry)
+    function = collision_function(
+        "tenkai_collision_one",
+        geometry,
+        len(kin.joints),
+        range(len(spheres)),
+        leaves,
+        options,
+        "inline",
+    )
     source = template("collision/sdf.cuh", (("HAS_GROUND", str(options.ground).lower()),))
     # Standalone collision source embeds its dependencies.
     source += template("collision/broad.cuh").replace('#include "sdf.cuh"\n', "")
-    return source + collision_function(emitter, spheres, geometry, "inline")
+    return source + "".join(leaves.definitions) + function
 
 
 def collision_kernel(kin: KinematicModel, spheres: Sequence[Sphere]) -> str:
@@ -486,28 +543,28 @@ def generate_rrt_sources(
     if len(set(controls)) != len(controls):
         raise ValueError("duplicate RRT control index")
 
-    emitter, geometry = prepare_collision(kin, spheres, options, rules)
-    groups = geometry.centers
-    dependent = emitter.dag.depends_on_inputs([JointId(index) for index in controls])
-    moving = [index for index, group in enumerate(groups) if any(dependent[node] for node in group)]
-    functions = collision_function(emitter, spheres, geometry, "__noinline__")
-    moving_groups = [groups[i] for i in moving]
-    moving_outputs = [node for group in moving_groups for node in group]
-    moving_emitter = DagEmitter(
-        "tenkai_collision_moving",
-        emitter.dag,
-        emitter.dof,
-        moving_outputs,
+    geometry = collision_expressions(kin, spheres, options.optimization, rules)
+    dependent = geometry.dag.depends_on_inputs([JointId(index) for index in controls])
+    moving = [
+        index
+        for index, center in enumerate(geometry.centers)
+        if any(dependent[node] for node in center)
+    ]
+    leaves = CollisionLeaves(geometry)
+    dof = len(kin.joints)
+    functions = collision_function(
+        "tenkai_collision_one",
+        geometry,
+        dof,
+        range(len(spheres)),
+        leaves,
         options,
-        moving_groups,
+        "__noinline__",
     )
     functions += collision_function(
-        moving_emitter,
-        [spheres[i] for i in moving],
-        geometry,
-        "__forceinline__",
-        WARP,
+        "tenkai_collision_moving", geometry, dof, moving, leaves, options, "__forceinline__", WARP
     )
+    functions = "".join(leaves.definitions) + functions
 
     replacements: list[tuple[str, str | int]] = [
         ("HAS_GROUND", str(options.ground).lower()),

@@ -6,6 +6,8 @@
 #if defined(__CUDACC__) || defined(__HIPCC__)
 #include "rrt/planner.cuh"
 #else
+#define __noinline__ __attribute__((noinline))
+#define __forceinline__ inline __attribute__((always_inline))
 #define __device__
 #define __host__
 #define __global__

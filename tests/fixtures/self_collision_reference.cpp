@@ -2,6 +2,8 @@
 #include <cmath>
 #include <cstdint>
 #include <initializer_list>
+#define __noinline__ __attribute__((noinline))
+#define __forceinline__ inline __attribute__((always_inline))
 #define __device__
 #define __global__
 #define __sinf sinf
