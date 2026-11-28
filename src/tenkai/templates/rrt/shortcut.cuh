@@ -26,6 +26,16 @@ struct ShortcutPoint {
   uint32_t right;
 };
 
+// Values lane 0 decides and every lane of the warp reads.
+struct ShortcutState {
+  uint32_t length;
+  uint32_t empty_steps;
+  uint32_t segments;
+  bool candidate;
+  ShortcutPoint a;
+  ShortcutPoint b;
+};
+
 __device__ inline double shortcut_distance(const Scalar* a, const Scalar* b) {
   double squared = 0;
   for (uint32_t d = 0; d < rrt_dimension; ++d) {
@@ -118,47 +128,46 @@ __device__ inline uint32_t shortcut_splice(Scalar* path,
   return destination + length - b.right;
 }
 
-// One block owns each path. Collision samples run in parallel; accepted edits
-// are serialized because the next trial must sample the updated arc lengths.
-// Each path and distance slot needs initial_length + max_steps entries.
-__global__ void tenkai_shortcut(Scalar* paths,
-                                double* distances,
-                                const ShortcutProblem* problems,
-                                RrtSpace space,
-                                Scene scene,
-                                tenkai::ShortcutConfig config,
-                                uint32_t* lengths) {
-  const ShortcutProblem problem = problems[blockIdx.x];
-  Scalar* path = paths + problem.offset * rrt_dimension;
-  double* cumulative = distances + problem.offset;
+// One warp shortens one path in place and returns its new length. Collision
+// samples run in parallel; accepted edits are serialized because the next trial
+// must sample the updated arc lengths. path and cumulative need
+// length + max_steps entries.
+__device__ inline uint32_t shortcut_path(Scalar* path,
+                                         double* cumulative,
+                                         uint32_t initial_length,
+                                         uint32_t environment_id,
+                                         uint64_t seed,
+                                         const RrtSpace& space,
+                                         Scene scene,
+                                         const tenkai::ShortcutConfig& config,
+                                         ShortcutState& state) {
+  const uint32_t lane = threadIdx.x % 32;
   const uint32_t max_steps =
-      config.max_steps == UINT32_MAX ? problem.length : config.max_steps;
+      config.max_steps == UINT32_MAX ? initial_length : config.max_steps;
   const uint32_t max_empty = config.max_empty_steps == UINT32_MAX
-                                 ? problem.length
+                                 ? initial_length
                                  : config.max_empty_steps;
+  uint32_t& length = state.length;
+  ShortcutPoint& a = state.a;
+  ShortcutPoint& b = state.b;
 
-  __shared__ uint32_t length;
-  __shared__ uint32_t empty_steps;
-  __shared__ uint32_t segments;
-  __shared__ bool candidate;
-  __shared__ ShortcutPoint a;
-  __shared__ ShortcutPoint b;
-  uint64_t random = problem.seed;
-  if (threadIdx.x == 0) {
-    length = problem.length;
-    empty_steps = 0;
+  uint64_t random = seed;
+  if (lane == 0) {
+    length = initial_length;
+    state.empty_steps = 0;
     if (length) {
       shortcut_distances(path, length, cumulative);
     }
   }
-  __syncthreads();
+  __syncwarp();
 
-  for (uint32_t step = 0; step < max_steps && empty_steps < max_empty; ++step) {
+  for (uint32_t step = 0; step < max_steps && state.empty_steps < max_empty;
+       ++step) {
     if (length < 3 || cumulative[length - 1] == 0) {
       break;
     }
 
-    if (threadIdx.x == 0) {
+    if (lane == 0) {
       const double total = cumulative[length - 1];
       const double s0 = rrt_uniform(random) * total;
       const double lower = fmax(0.0, s0 - config.range_ratio * total);
@@ -169,29 +178,30 @@ __global__ void tenkai_shortcut(Scalar* paths,
       b = shortcut_point(path, cumulative, length, fmax(s0, s1),
                          config.snap_to_vertex * total);
 
-      candidate = a.left + 1 < b.right;
-      if (candidate) {
+      state.candidate = a.left + 1 < b.right;
+      if (state.candidate) {
         const double replacement =
             shortcut_distance(path + size_t(a.left) * rrt_dimension, a.q) +
             shortcut_distance(a.q, b.q) +
             shortcut_distance(b.q, path + size_t(b.right) * rrt_dimension);
-        candidate = replacement <= cumulative[b.right] - cumulative[a.left];
+        state.candidate =
+            replacement <= cumulative[b.right] - cumulative[a.left];
       }
-      if (candidate) {
+      if (state.candidate) {
         double count = 1;
         for (uint32_t d = 0; d < rrt_dimension; ++d) {
           count = fmax(count, ceil(fabs(double(b.q[d]) - double(a.q[d])) /
                                    double(space.resolution[d])));
         }
-        segments = static_cast<uint32_t>(count);
+        state.segments = static_cast<uint32_t>(count);
       }
     }
-    __syncthreads();
+    __syncwarp();
 
     bool collision = false;
-    if (candidate) {
-      for (uint64_t sample = threadIdx.x; sample <= segments;
-           sample += blockDim.x) {
+    if (state.candidate) {
+      const uint32_t segments = state.segments;
+      for (uint64_t sample = lane; sample <= segments; sample += 32) {
         Scalar q[rrt_dimension];
         const double ratio = double(sample) / double(segments);
         for (uint32_t d = 0; d < rrt_dimension; ++d) {
@@ -201,25 +211,40 @@ __global__ void tenkai_shortcut(Scalar* paths,
                      : Scalar(double(a.q[d]) +
                               ratio * (double(b.q[d]) - double(a.q[d])));
         }
-        if (rrt_collision(q, space, scene, problem.environment_id)) {
+        if (rrt_collision(q, space, scene, environment_id)) {
           collision = true;
           break;
         }
       }
     }
-    const bool blocked = __syncthreads_or(collision);
-    if (threadIdx.x == 0) {
-      if (candidate && !blocked) {
+    const bool blocked = __any_sync(0xffffffffu, collision);
+    if (lane == 0) {
+      if (state.candidate && !blocked) {
         length = shortcut_splice(path, length, a, b);
         shortcut_distances(path, length, cumulative);
-        empty_steps = 0;
+        state.empty_steps = 0;
       } else {
-        ++empty_steps;
+        ++state.empty_steps;
       }
     }
-    __syncthreads();
+    __syncwarp();
   }
-
+  return length;
+}
+// One 32-thread block per path.
+__global__ void tenkai_shortcut(Scalar* paths,
+                                double* distances,
+                                const ShortcutProblem* problems,
+                                RrtSpace space,
+                                Scene scene,
+                                tenkai::ShortcutConfig config,
+                                uint32_t* lengths) {
+  __shared__ ShortcutState state;
+  const ShortcutProblem problem = problems[blockIdx.x];
+  const uint32_t length = shortcut_path(
+      paths + problem.offset * rrt_dimension, distances + problem.offset,
+      problem.length, problem.environment_id, problem.seed, space, scene,
+      config, state);
   if (threadIdx.x == 0) {
     lengths[blockIdx.x] = length;
   }
