@@ -20,6 +20,8 @@ struct PathOutput {
 // The warp that found a path copies it out, shortening it first when enabled,
 // and returns its final length. A path that does not fit is dropped; the host
 // sees `used` exceed the capacity and solves again with a larger output.
+// Shortcut=false compiles the shortcutting out of kernels that never use it.
+template <bool Shortcut>
 __device__ inline uint32_t emit_path(PathOutput output,
                                      size_t id,
                                      const RrtProblem& problem,
@@ -31,7 +33,7 @@ __device__ inline uint32_t emit_path(PathOutput output,
                                      const tenkai::ShortcutConfig& shortcut,
                                      ShortcutState& state) {
   const uint32_t lane = threadIdx.x % 32;
-  const bool shorten = output.distances && length >= 3;
+  const bool shorten = Shortcut && output.distances && length >= 3;
   // A shortcut can insert one vertex per step.
   const unsigned long long steps = !shorten ? 0
                                    : shortcut.max_steps == UINT32_MAX

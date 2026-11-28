@@ -128,7 +128,11 @@ class RrtPlanner {
     const bool zero =
         std::all_of(space_.reference, space_.reference + rrt_fk_dof,
                     [](Scalar value) { return value == 0.F; });
-    auto kernel = zero ? tenkai_rrtc<Types, true> : tenkai_rrtc<Types, false>;
+    const bool shorten = output.distances != nullptr;
+    auto kernel = zero ? (shorten ? tenkai_rrtc<Types, true, true>
+                                  : tenkai_rrtc<Types, true, false>)
+                       : (shorten ? tenkai_rrtc<Types, false, true>
+                                  : tenkai_rrtc<Types, false, false>);
     kernel<<<static_cast<unsigned int>((worker_count_ - 1) / 4 + 1), 128>>>(
         problems_.data(), problem_count_, worker_count_, space_, scene_,
         config_, nodes_.data(), parents_.data(), trees_.data(), paths_.data(),
@@ -151,13 +155,19 @@ class RrtPlanner {
     cuda_check(cudaGetDeviceProperties(&properties, device),
                "get CUDA properties");
     const void* kernels[] = {
-        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, false>),
-        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, true>),
+        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, false, false>),
+        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, false, true>),
+        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, true, false>),
+        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, true, true>),
         reinterpret_cast<const void*>(
-            tenkai_rrtc<rrt_specialized_types, false>),
+            tenkai_rrtc<rrt_specialized_types, false, false>),
         reinterpret_cast<const void*>(
-            tenkai_rrtc<rrt_specialized_types, true>)};
-    const size_t kernel_count = rrt_specialized_types == AllTypes ? 2 : 4;
+            tenkai_rrtc<rrt_specialized_types, false, true>),
+        reinterpret_cast<const void*>(
+            tenkai_rrtc<rrt_specialized_types, true, false>),
+        reinterpret_cast<const void*>(
+            tenkai_rrtc<rrt_specialized_types, true, true>)};
+    const size_t kernel_count = rrt_specialized_types == AllTypes ? 4 : 8;
     for (size_t i = 0; i < kernel_count; ++i) {
       cudaFuncAttributes attributes;
       cuda_check(cudaFuncGetAttributes(&attributes, kernels[i]),
