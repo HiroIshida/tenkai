@@ -354,7 +354,7 @@ __global__ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks) void tenkai_rrtc(
     if (threadIdx.x % 32 == 0) {
       id = atomicAdd(next_problem, 1);
     }
-    id = __shfl_sync(0xffffffffu, id, 0);
+    id = warp_broadcast(id);
     if (id >= problem_count) {
       return;
     }
