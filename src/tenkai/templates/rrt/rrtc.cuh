@@ -82,6 +82,8 @@ struct RrtcState {
   volatile bool finished;
   uint32_t round;
   uint32_t target;
+  RrtTree active;  // The tree that the current round extends.
+  uint32_t start_nodes;
 };
 
 template <unsigned Types = AllTypes>
@@ -112,6 +114,7 @@ __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
   volatile bool& finished = state.finished;
   uint32_t& round = state.round;
   uint32_t& target = state.target;
+  uint32_t& start_nodes = state.start_nodes;
 
   if (lane == 0) {
     round = 0;
@@ -123,6 +126,9 @@ __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
     rrt_append(problem.goal, 1, nodes, parents, result);
     trees[0] = RrtTree::Start;
     trees[1] = RrtTree::Goal;
+    start_nodes = 1;
+    // The first balance check switches to the start tree.
+    state.active = RrtTree::Goal;
 
     const RrtPreparation initial = preparation[id];
     if (initial == RrtPreparation::InvalidStart ||
@@ -157,7 +163,15 @@ __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
   __syncwarp();
 
   while (round < config.max_rounds && !finished) {
-    const RrtTree active = round % 2 == 0 ? RrtTree::Start : RrtTree::Goal;
+    // As in VAMP (tree_ratio 1), switch trees unless the other one has at
+    // least twice the nodes: |a - b| / a < 1 is a + b < 3a.
+    RrtTree active = state.active;
+    const uint32_t grown = active == RrtTree::Start
+                               ? start_nodes
+                               : result.node_count - start_nodes;
+    if (!connecting && result.node_count < 3 * grown) {
+      active = active == RrtTree::Start ? RrtTree::Goal : RrtTree::Start;
+    }
     RrtTree tree = active;
     if (connecting) {
       tree = active == RrtTree::Start ? RrtTree::Goal : RrtTree::Start;
@@ -215,6 +229,7 @@ __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
     if (lane == 0) {
       if (!connecting) {
         result.rounds = round + 1;
+        state.active = active;
       }
 
       if (candidate.blocked) {
@@ -228,6 +243,7 @@ __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
         target =
             rrt_append(candidate.q, candidate.parent, nodes, parents, result);
         trees[target] = active;
+        start_nodes += active == RrtTree::Start;
         candidate.nearest = {0, 0, INFINITY};
         connecting = true;
       } else {
@@ -240,6 +256,7 @@ __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
             node = rrt_append(candidate.q, candidate.parent, nodes, parents,
                               result);
             trees[node] = tree;
+            start_nodes += tree == RrtTree::Start;
           }
         }
 
