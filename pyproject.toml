@@ -19,7 +19,6 @@ dependencies = [
 tenkai-generate = "tenkai.cli:cli"
 
 [project.optional-dependencies]
-bench = ["plainmp>=0.3.6,<0.4"]
 visualize = [
     "robot-descriptions>=3.3,<4",
     "viser[urdf]>=1.1,<2",
@@ -78,5 +77,5 @@ strict = true
 
 # These dependencies do not distribute py.typed markers.
 [[tool.mypy.overrides]]
-module = ["plainmp", "plainmp.*", "robot_descriptions", "robot_descriptions.*"]
+module = ["robot_descriptions", "robot_descriptions.*"]
 ignore_missing_imports = true
