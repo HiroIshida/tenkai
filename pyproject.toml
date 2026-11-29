@@ -19,6 +19,11 @@ dependencies = [
 tenkai-generate = "tenkai.cli:cli"
 
 [project.optional-dependencies]
+bench = [
+    "cmake>=3.18,<4",
+    "ninja>=1.11",
+    "vamp-planner==0.6.4",
+]
 visualize = [
     "robot-descriptions>=3.3,<4",
     "viser[urdf]>=1.1,<2",
