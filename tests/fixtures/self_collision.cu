@@ -39,7 +39,8 @@ __device__ void check_predicates() {
     const m::Scene scene{env, &box, &obstacle, nullptr, nullptr};
     for (float x : {-1.0f, -0.25f, 0.0f, 0.2f, 0.25f, nextafterf(0.25f, 0.0f),
                     nextafterf(0.25f, 1.0f), 1.0f}) {
-        for (float y : {0.0f, 0.25f, 0.5f}) {
+        for (float y : {0.0f, 0.25f, 0.5f, (TEST_MEMBERS - 1) * 0.5f,
+                        (TEST_MEMBERS - 1) * 0.5f + 0.25f}) {
             const float q[] = {x, y, 0};
             const bool expected = expected_self(q);
             for (unsigned id : {0u, 1u}) {
@@ -57,6 +58,16 @@ __device__ void check_predicates() {
     assert(!tenkai_collision_one(separated, scene, 2)); // Root is self-only.
     obstacle.position.x = 2;
     assert(tenkai_collision_one(separated, scene, 2));
+    // Only the last moving sphere reaches the obstacle, so a hit in a later
+    // sphere batch must still be reported.
+    for (float gap : {0.0f, 0.25f, 0.5f}) {
+        const float last[] = {2, -(TEST_MEMBERS - 1) * 0.5f - gap, 0};
+        const bool expected = gap <= 0.25f;
+        assert(tenkai_collision_one(last, scene, 2) == expected);
+#if defined(__CUDACC__) || defined(__HIPCC__)
+        assert(tenkai_collision_moving(last, scene, 2) == expected);
+#endif
+    }
 
 #if defined(__CUDACC__) || defined(__HIPCC__)
     for (unsigned mask : {1u, 0x80000000u, 15u, 0xaaaaaaaau, 0xffffffffu}) {
