@@ -24,6 +24,18 @@ The problem set is downloaded from a
 on first use. Each scene has one to eight boxes, spheres, and cylinders on a
 ground plane.
 
+## Panda many-sphere problems
+
+```sh
+uv run --locked python bench/compare_rrtc.py --problem-set panda_spheres
+uv run --locked --extra bench python bench/vamp_rrtc.py --problem-set panda_spheres
+```
+
+1,024 Panda problems, each with one to eight spheres that block the straight
+start–goal motion. The set is downloaded from a
+[GitHub release](https://github.com/HiroIshida/tenkai/releases/tag/bench-panda-spheres-data-v1)
+on first use; its generator is in [#9](https://github.com/HiroIshida/tenkai/issues/9).
+
 ## VAMP
 
 ```sh
@@ -31,10 +43,9 @@ uv run --locked --extra bench python bench/vamp_rrtc.py
 ```
 
 Runs single-threaded [VAMP](https://github.com/KavrakiLab/vamp) 0.6.4
-RRT-Connect on the same problems, order, and seeds. VAMP's Fetch model is patched
-to match tenkai's: closed fingers, no base environment checks, the same joint
-bounds and motion resolution, and exact ground and cylinder checks. The adapter
-is built on first use and needs a C++17 compiler, Eigen 3.4, and network access.
+RRT-Connect on the same problems, order, and seeds. VAMP's Fetch and Panda models
+are patched to match tenkai's collision semantics. The adapter is built on first
+use and needs a C++17 compiler, Eigen 3.4, and network access.
 Results are written to `artifacts/vamp-bench/results.json`.
 
 ## Compiler

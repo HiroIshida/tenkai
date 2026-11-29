@@ -4,24 +4,34 @@
 
 #include <vamp/planning/rrtc.hh>
 #include <vamp/random/halton.hh>
-#include <vamp/robots/fetch.hh>
+#include VAMP_ROBOT_HEADER
 
-struct Fetch : vamp::robots::Fetch {
+template <typename Model>
+struct ScaledRobot : Model {
+  using Configuration = typename Model::Configuration;
   inline static Configuration lower;
   inline static Configuration span;
 
   static void scale_configuration(Configuration& q) { q = q * span + lower; }
 };
 
+using Robot = ScaledRobot<VAMP_ROBOT_TYPE>;
+
 constexpr auto rake = vamp::FloatVectorWidth;
 using Environment = vamp::collision::Environment<vamp::FloatVector<rake>>;
-using Path = vamp::planning::Path<Fetch>;
+using Path = vamp::planning::Path<Robot>;
 
 struct Planner {
   std::vector<Environment> environments;
   vamp::planning::RRTCSettings settings;
   Path path;
 };
+
+Robot::Configuration configuration(const float* values) {
+  Robot::ConfigurationArray packed;
+  std::copy_n(values, Robot::dimension, packed.begin());
+  return Robot::Configuration(packed);
+}
 
 extern "C" {
 
@@ -30,8 +40,8 @@ Planner* vamp_create(const float* lower,
                      std::uint32_t max_nodes,
                      std::uint32_t max_rounds,
                      float step_size) {
-  Fetch::lower = Fetch::Configuration(lower, false);
-  Fetch::span = Fetch::Configuration(upper, false) - Fetch::lower;
+  Robot::lower = configuration(lower);
+  Robot::span = configuration(upper) - Robot::lower;
   auto* planner = new Planner;
   planner->settings.range = step_size;
   planner->settings.max_samples = max_nodes;
@@ -81,10 +91,10 @@ void vamp_add_environment(Planner* planner,
 bool vamp_valid(const Planner* planner,
                 std::uint32_t environment,
                 const float* q) {
-  Fetch::ConfigurationBlock<rake> block;
-  for (std::size_t i = 0; i < Fetch::dimension; ++i)
+  Robot::ConfigurationBlock<rake> block;
+  for (std::size_t i = 0; i < Robot::dimension; ++i)
     block[i] = q[i];
-  return Fetch::fkcc<rake>(planner->environments[environment], block);
+  return Robot::fkcc<rake>(planner->environments[environment], block);
 }
 
 std::uint32_t vamp_solve(Planner* planner,
@@ -96,28 +106,35 @@ std::uint32_t vamp_solve(Planner* planner,
   if (!vamp_valid(planner, environment, start) ||
       !vamp_valid(planner, environment, goal))
     return 0;
-  auto rng = std::make_shared<vamp::rng::Halton<Fetch>>();
+  auto rng = std::make_shared<vamp::rng::Halton<Robot>>();
   for (std::uint64_t i = 0; i < seed; ++i)
     rng->next();
-  auto result = vamp::planning::RRTC<Fetch, rake, VAMP_MOTION_DENSITY>::solve(
-      Fetch::Configuration(start, false), Fetch::Configuration(goal, false),
+  auto result = vamp::planning::RRTC<Robot, rake, VAMP_MOTION_DENSITY>::solve(
+      configuration(start), configuration(goal),
       planner->environments[environment], planner->settings, rng);
   planner->path = std::move(result.path);
   return planner->path.size();
 }
 
 void vamp_path(const Planner* planner, float* output) {
-  for (std::size_t i = 0; i < planner->path.size(); ++i)
-    planner->path[i].to_array_unaligned(output + i * Fetch::dimension);
+  for (std::size_t i = 0; i < planner->path.size(); ++i) {
+    const auto values = planner->path[i].to_array();
+    std::copy_n(values.begin(), Robot::dimension,
+                output + i * Robot::dimension);
+  }
+}
+
+std::uint32_t vamp_sphere_count() {
+  return Robot::n_spheres;
 }
 
 void vamp_spheres(const float* q, float* output) {
-  Fetch::ConfigurationBlock<rake> block;
-  for (std::size_t i = 0; i < Fetch::dimension; ++i)
+  Robot::ConfigurationBlock<rake> block;
+  for (std::size_t i = 0; i < Robot::dimension; ++i)
     block[i] = q[i];
-  Fetch::Spheres<rake> spheres;
-  Fetch::sphere_fk<rake>(block, spheres);
-  for (std::size_t i = 0; i < Fetch::n_spheres; ++i) {
+  Robot::Spheres<rake> spheres;
+  Robot::sphere_fk<rake>(block, spheres);
+  for (std::size_t i = 0; i < Robot::n_spheres; ++i) {
     output[4 * i] = spheres.x[{i, 0}];
     output[4 * i + 1] = spheres.y[{i, 0}];
     output[4 * i + 2] = spheres.z[{i, 0}];

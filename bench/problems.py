@@ -44,6 +44,13 @@ PROBLEM_SETS = {
             ASSETS / "fetch/fetch.urdf",
             ASSETS / "fetch/collision.yaml",
         ),
+        ProblemSetSpec(
+            "panda_spheres",
+            "bench-panda-spheres-data-v1",
+            "9f945cade58fbb765275d1cce81d777f266c6d3c3c8fe8ac2a5499f7c3dd0f9e",
+            ASSETS / "panda/panda.urdf",
+            ASSETS / "panda/collision.yaml",
+        ),
     ]
 }
 

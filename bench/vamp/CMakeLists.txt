@@ -15,13 +15,19 @@ FetchContent_Declare(pdqsort
 FetchContent_MakeAvailable(nigh pdqsort)
 
 add_library(tenkai_vamp SHARED bindings.cpp)
+set(VAMP_ROBOT Fetch CACHE STRING "VAMP robot class")
+string(TOLOWER "${VAMP_ROBOT}" VAMP_ROBOT_HEADER_NAME)
 target_compile_features(tenkai_vamp PRIVATE cxx_std_17)
 target_include_directories(tenkai_vamp PRIVATE
   "${VAMP_OVERLAY}" "${CMAKE_CURRENT_SOURCE_DIR}" "${VAMP_INCLUDE}"
   "${nigh_SOURCE_DIR}/src" "${pdqsort_SOURCE_DIR}"
 )
 target_link_libraries(tenkai_vamp PRIVATE Eigen3::Eigen)
-target_compile_definitions(tenkai_vamp PRIVATE VAMP_MOTION_DENSITY=${VAMP_MOTION_DENSITY})
+target_compile_definitions(tenkai_vamp PRIVATE
+  VAMP_MOTION_DENSITY=${VAMP_MOTION_DENSITY}
+  VAMP_ROBOT_TYPE=vamp::robots::${VAMP_ROBOT}
+  VAMP_ROBOT_HEADER="vamp/robots/${VAMP_ROBOT_HEADER_NAME}.hh"
+)
 target_compile_options(tenkai_vamp PRIVATE
   -O3 -Wno-ignored-attributes
   -fno-math-errno -fno-signed-zeros -fno-trapping-math -fno-rounding-math -ffp-contract=fast
