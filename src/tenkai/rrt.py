@@ -395,13 +395,18 @@ class Planner:
         self._path_lengths = results["path_length"].tolist()
 
         return [
-            RRTResult(
-                status=STATUSES[code],
-                nodes=nodes,
-                rounds=rounds,
-                path_length=length,
+            {
+                "status": STATUSES[code],
+                "nodes": nodes,
+                "rounds": rounds,
+                "path_length": length,
+            }
+            for code, nodes, rounds, length in zip(
+                results["status"].tolist(),
+                results["node_count"].tolist(),
+                results["rounds"].tolist(),
+                self._path_lengths,
             )
-            for code, nodes, rounds, length in results.tolist()
         ]
 
     def path(self, problem_id: int) -> npt.NDArray[np.float64]:
