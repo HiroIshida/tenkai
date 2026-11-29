@@ -116,6 +116,7 @@ void check_edge_grids(const m::RrtSpace& space, m::Scene scene) {
 struct StepCase {
     Scalar from[2], to[2], resolution[2];
     uint32_t expected;
+    m::RrtNorm norm = m::RrtNorm::LInf;
 };
 
 __global__ void check_step_counts(const StepCase* cases, uint32_t count, uint32_t* output) {
@@ -123,6 +124,7 @@ __global__ void check_step_counts(const StepCase* cases, uint32_t count, uint32_
     if (i >= count) return;
     m::RrtSpace space{};
     for (uint32_t d = 0; d < 2; ++d) space.resolution[d] = cases[i].resolution[d];
+    space.norm = cases[i].norm;
     output[i] = m::rrt_steps(cases[i].from, cases[i].to, space);
 }
 
@@ -135,20 +137,28 @@ void check_interpolation_grid_sizes() {
         {{-1, -2}, {1, 2}, {Scalar(0.5), Scalar(0.5)}, 8},
         {{0, 0}, {Scalar(0.1), 0}, {Scalar(0.02), Scalar(0.02)}, 5},
         {{0, 0}, {Scalar(0.1), Scalar(0.125)}, {Scalar(0.02), Scalar(0.03)}, 5},
+        {{0, 0}, {0, 0}, {1, 1}, 1, m::RrtNorm::L2},
+        {{0, 0}, {3, 4}, {1, 1}, 5, m::RrtNorm::L2},
+        {{0, 0}, {3, 4}, {Scalar(0.5), Scalar(0.5)}, 10, m::RrtNorm::L2},
+        {{-1, -1}, {0, 0}, {1, 1}, 2, m::RrtNorm::L2},
+        {{0, 0}, {3, 8}, {1, 2}, 5, m::RrtNorm::L2},
+        {{0, 0}, {Scalar(0.1), Scalar(0.1)}, {Scalar(0.02), Scalar(0.02)}, 8, m::RrtNorm::L2},
     };
     const Scalar small = std::ldexp(Scalar(1), -20);
     const Scalar large = std::ldexp(Scalar(1), 20);
-    for (Scalar resolution : {Scalar(0.25), small, large}) {
-        const Scalar boundary = 4 * resolution;
-        for (uint32_t d = 0; d < 2; ++d) {
-            StepCase edge{{0, 0}, {0, 0}, {resolution, resolution}, 4};
-            edge.to[d] = boundary;
-            cases.push_back(edge);
-            edge.to[d] = std::nextafter(boundary, Scalar(0));
-            cases.push_back(edge);
-            edge.to[d] = std::nextafter(boundary, std::numeric_limits<Scalar>::infinity());
-            edge.expected = 5;
-            cases.push_back(edge);
+    for (m::RrtNorm norm : {m::RrtNorm::LInf, m::RrtNorm::L2}) {
+        for (Scalar resolution : {Scalar(0.25), small, large}) {
+            const Scalar boundary = 4 * resolution;
+            for (uint32_t d = 0; d < 2; ++d) {
+                StepCase edge{{0, 0}, {0, 0}, {resolution, resolution}, 4, norm};
+                edge.to[d] = boundary;
+                cases.push_back(edge);
+                edge.to[d] = std::nextafter(boundary, Scalar(0));
+                cases.push_back(edge);
+                edge.to[d] = std::nextafter(boundary, std::numeric_limits<Scalar>::infinity());
+                edge.expected = 5;
+                cases.push_back(edge);
+            }
         }
     }
     const Scalar fine = std::ldexp(Scalar(1), -31);

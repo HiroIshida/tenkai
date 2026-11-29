@@ -11,11 +11,15 @@
 #include "types.hpp"
 
 namespace tenkai_f32 {
+// The norm bounding each interpolation segment, after scaling by resolution.
+enum class RrtNorm : uint32_t { L2, LInf };
+
 struct RrtSpace {
   Scalar lower[rrt_dimension];
   Scalar upper[rrt_dimension];
   Scalar resolution[rrt_dimension];
   Scalar reference[rrt_fk_dof];
+  RrtNorm norm;
 };
 
 struct RrtProblem {
@@ -91,25 +95,27 @@ __device__ inline bool rrt_collision(const Scalar* q,
                      : tenkai_collision_one(full, scene, environment_id);
 }
 
+template <typename Real>
+__device__ inline Real rrt_segments(const Scalar* a,
+                                   const Scalar* b,
+                                   const RrtSpace& space) {
+  Real norm = 0;
+  for (uint32_t d = 0; d < rrt_dimension; ++d) {
+    const Real scaled =
+        fabs(Real(b[d]) - Real(a[d])) / Real(space.resolution[d]);
+    norm = space.norm == RrtNorm::L2 ? norm + scaled * scaled
+                                     : fmax(norm, scaled);
+  }
+  if (space.norm == RrtNorm::L2) {
+    norm = sqrt(norm);
+  }
+  return fmax(Real(1), ceil(norm));
+}
+
 __device__ inline uint32_t rrt_steps(const Scalar* a,
                                      const Scalar* b,
                                      const RrtSpace& space) {
-  const Scalar resolution = space.resolution[0];
-  bool uniform = true;
-  Scalar displacement = 0;
-  for (uint32_t d = 0; d < rrt_dimension; ++d) {
-    uniform &= space.resolution[d] == resolution;
-    displacement = fmaxf(displacement, fabsf(b[d] - a[d]));
-  }
-  if (uniform) {
-    return static_cast<uint32_t>(fmaxf(1.0f, ceilf(displacement / resolution)));
-  }
-
-  Scalar count = 1;
-  for (uint32_t d = 0; d < rrt_dimension; ++d) {
-    count = fmaxf(count, ceilf(fabsf(b[d] - a[d]) / space.resolution[d]));
-  }
-  return static_cast<uint32_t>(count);
+  return static_cast<uint32_t>(rrt_segments<Scalar>(a, b, space));
 }
 
 __device__ inline double rrt_squared_distance(const Scalar* a,

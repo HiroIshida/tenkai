@@ -16,7 +16,7 @@ from tenkai import Options, Planner, RRTBuild, RRTConfig, ShortcutConfig, build_
 from tenkai.build import Backend
 from tenkai.compiler import ControlJoint, ModelMetadata
 from tenkai.modeling import KinematicModel, read_config
-from tenkai.rrt import BuildInfo, sampling_space
+from tenkai.rrt import BuildInfo, ResolutionNorm, sampling_space
 
 FIXTURES = Path(__file__).with_name("fixtures")
 
@@ -124,23 +124,34 @@ def control(lower: float, upper: float) -> ControlJoint:
 
 
 @pytest.mark.parametrize(
-    "joint,resolution",
+    "joint,resolution,norm",
     [
-        (control(-1, 1), float("nan")),
-        (control(-1, 1), 0.0),
-        (control(-1, 1), 1e-50),  # rounds to zero in float32
-        (control(-1, 1), 1e50),  # overflows float32
-        (control(-1, 1), 1e-30),  # more than 2**32 - 2 steps
-        (control(-1, 1e39), 0.05),  # overflows float32
-        (control(-3e38, 3e38), 1e30),  # span overflows float32
-        (control(1.0, 1.0 + 1e-9), 0.05),  # collapses in float32
-        (control(1, -1), 0.05),
-        (control(float("-inf"), 1), 0.05),
+        (control(-1, 1), float("nan"), "l2"),
+        (control(-1, 1), 0.0, "l2"),
+        (control(-1, 1), 1e-50, "l2"),  # rounds to zero in float32
+        (control(-1, 1), 1e50, "l2"),  # overflows float32
+        (control(-1, 1), 1e-30, "linf"),  # more than 2**32 - 2 steps
+        (control(-1, 1e39), 0.05, "l2"),  # overflows float32
+        (control(-3e38, 3e38), 1e30, "l2"),  # span overflows float32
+        (control(1.0, 1.0 + 1e-9), 0.05, "l2"),  # collapses in float32
+        (control(1, -1), 0.05, "l2"),
+        (control(float("-inf"), 1), 0.05, "l2"),
+        (control(-1, 1), 0.05, "l1"),
     ],
 )
-def test_invalid_sampling_space(joint: ControlJoint, resolution: float) -> None:
+def test_invalid_sampling_space(
+    joint: ControlJoint, resolution: float, norm: ResolutionNorm
+) -> None:
     with pytest.raises(ValueError):
-        sampling_space([joint], resolution)
+        sampling_space([joint], resolution, norm)
+
+
+def test_l2_sampling_space_bounds_diagonal_steps() -> None:
+    joints = [control(-1, 1)] * 3
+    resolution = 2 / 3e9
+    sampling_space(joints, resolution, "linf")
+    with pytest.raises(ValueError, match="too small"):
+        sampling_space(joints, resolution, "l2")
 
 
 @pytest.mark.parametrize("geometry", [[object()], [[sdf.Ground()], [object()]], [[0] * 7]])
