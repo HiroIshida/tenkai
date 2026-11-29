@@ -15,7 +15,7 @@ enum class RrtPreparation : unsigned char { Search, InvalidStart, InvalidGoal };
 template <bool Shortcut>
 __host__ __device__ constexpr int rrtc_min_blocks() {
 #ifdef __HIPCC__
-  return 6;
+  return Shortcut ? 6 : 9;
 #elif defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 890
   return Shortcut ? 3 : 9;
 #else
