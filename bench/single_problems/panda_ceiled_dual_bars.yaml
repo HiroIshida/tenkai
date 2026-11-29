@@ -1,0 +1,9 @@
+start: [-1.54, 1.54, 0.0, -0.1, 0.0, 1.5, 0.81]
+multiplier: 1
+problems:
+- goal: [1.54, 1.54, 0.0, -0.1, 0.0, 1.5, 0.81]
+  obstacles:
+  - {type: Ground, z: -0.025}
+  - {type: Cylinder, center: [0.3, 0.3, 0.5], radius: 0.05, height: 1.0}
+  - {type: Cylinder, center: [-0.3, -0.3, 0.5], radius: 0.05, height: 1.0}
+  - {type: Box, center: [0.0, 0.0, 1.0], size: [2.0, 2.0, 0.05]}

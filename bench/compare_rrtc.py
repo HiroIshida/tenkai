@@ -31,7 +31,7 @@ def main(
     problems: Path | None = None,
     urdf: Path | None = None,
     spheres: Path | None = None,
-    multiplier: int = 1024,
+    solves: int = 1_048_576,
     batch_size: int = 8192,
     shuffle_seed: int = 42,
     repeats: int = 3,
@@ -42,11 +42,11 @@ def main(
     """Measure tenkai GPU throughput on shuffled problems.
 
     Args:
-        problem_set: Registered problem set (fetch or panda_spheres); downloaded with gh.
+        problem_set: Registered problem set (see problems.PROBLEM_SETS); releases are downloaded with gh.
         problems: Use this YAML instead of the registered set's download.
         urdf: Robot model; defaults to the registered set's.
         spheres: Collision spheres; defaults to the registered set's.
-        multiplier: Copies of each problem; 1024 problems x 1024 = 1,048,576 solves.
+        solves: Solves per batch, split evenly among the problems (1024 x 1024 for fetch).
         batch_size: Maximum concurrent GPU searches; completed workers take the next problem.
         shuffle_seed: Shuffle all copies once; repetitions replay the same order and seeds.
         repeats: Timed batches, following one warmup batch.
@@ -54,9 +54,9 @@ def main(
     if problem_set not in PROBLEM_SETS:
         print(f"problem-set must be one of {sorted(PROBLEM_SETS)}", file=sys.stderr)
         raise SystemExit(2)
-    if repeats < 1 or multiplier < 1 or not 0 < batch_size < 2**32 or shuffle_seed < 0:
+    if repeats < 1 or not 0 < solves < 2**32 or not 0 < batch_size < 2**32 or shuffle_seed < 0:
         print(
-            "repeats and multiplier must be positive; batch-size must fit positive uint32; "
+            "repeats must be positive; solves and batch-size must fit positive uint32; "
             "shuffle-seed must be nonnegative",
             file=sys.stderr,
         )
@@ -69,7 +69,7 @@ def main(
     arch = target_arch(backend, arch)
 
     compiled = build_rrt(urdf, spheres, output / "build", backend=backend, arch=arch)
-    cases = load_problems(problems, compiled.model, multiplier)
+    cases = load_problems(problems, compiled.model, 1).repeated(solves)
     inputs = cases.batch().shuffled(shuffle_seed)
     batch = len(inputs)
     print(

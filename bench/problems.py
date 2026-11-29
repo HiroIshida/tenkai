@@ -2,7 +2,7 @@
 
 import hashlib
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -17,40 +17,56 @@ CONFIG = RRTConfig(max_rounds=8192, goal_bias=0.0)
 CACHE = Path("artifacts/rrtc-problems")
 SEED_OFFSET = 42
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
+SINGLE_PROBLEMS = Path(__file__).resolve().parent / "single_problems"
+
+
+@dataclass(frozen=True)
+class Release:
+    """A problem file published as an asset of the GitHub release `tag`."""
+
+    tag: str
+    sha256: str
 
 
 @dataclass(frozen=True)
 class ProblemSetSpec:
-    """A problem set published as an asset of the GitHub release `tag`."""
-
     name: str
-    tag: str
-    sha256: str
     urdf: Path
     spheres: Path
+    release: Release | None = None
 
     @property
     def path(self) -> Path:
+        if self.release is None:
+            return SINGLE_PROBLEMS / f"{self.name}.yaml"
         return CACHE / f"{self.name}_problems.yaml"
 
 
+FETCH = (ASSETS / "fetch/fetch.urdf", ASSETS / "fetch/collision.yaml")
+PANDA = (ASSETS / "panda/panda.urdf", ASSETS / "panda/collision.yaml")
 PROBLEM_SETS = {
     spec.name: spec
     for spec in [
         ProblemSetSpec(
             "fetch",
-            "bench-fetch-data-v1",
-            "39c343aa5302cad56e3560d4fe6bfea86844e612251b6f2f44bef405349212de",
-            ASSETS / "fetch/fetch.urdf",
-            ASSETS / "fetch/collision.yaml",
+            *FETCH,
+            Release(
+                "bench-fetch-data-v1",
+                "39c343aa5302cad56e3560d4fe6bfea86844e612251b6f2f44bef405349212de",
+            ),
         ),
         ProblemSetSpec(
             "panda_spheres",
-            "bench-panda-spheres-data-v1",
-            "9f945cade58fbb765275d1cce81d777f266c6d3c3c8fe8ac2a5499f7c3dd0f9e",
-            ASSETS / "panda/panda.urdf",
-            ASSETS / "panda/collision.yaml",
+            *PANDA,
+            Release(
+                "bench-panda-spheres-data-v1",
+                "9f945cade58fbb765275d1cce81d777f266c6d3c3c8fe8ac2a5499f7c3dd0f9e",
+            ),
         ),
+        # Single problems ported from plainmp's example/bench.
+        ProblemSetSpec("panda_dual_bars", *PANDA),
+        ProblemSetSpec("panda_ceiled_dual_bars", *PANDA),
+        ProblemSetSpec("fetch_table", *FETCH),
     ]
 }
 
@@ -82,7 +98,15 @@ class ProblemSet:
 
     def batch(self) -> Batch:
         ids = np.tile(np.arange(len(self.goals), dtype=np.uint32), self.multiplier)
-        return Batch(np.tile(self.start, (len(ids), 1)), self.goals[ids], ids, problem_seed(ids))
+        # Copies of one problem in a set replay its seed; a lone problem varies it per copy.
+        seeds = problem_seed(np.arange(len(ids), dtype=np.uint32) if len(self.goals) == 1 else ids)
+        return Batch(np.tile(self.start, (len(ids), 1)), self.goals[ids], ids, seeds)
+
+    def repeated(self, solves: int) -> "ProblemSet":
+        """Copy each problem so the batch holds `solves` solves in total."""
+        if solves % len(self.goals):
+            raise ValueError(f"solves must be a multiple of the {len(self.goals)} problems")
+        return replace(self, multiplier=solves // len(self.goals))
 
 
 def problem_seed(index: npt.NDArray[np.uint32]) -> npt.NDArray[np.uint64]:
@@ -90,13 +114,16 @@ def problem_seed(index: npt.NDArray[np.uint32]) -> npt.NDArray[np.uint64]:
 
 
 def download_problems(spec: ProblemSetSpec) -> Path:
-    if not spec.path.exists() or sha256(spec.path) != spec.sha256:
+    release = spec.release
+    if release is None:
+        return spec.path
+    if not spec.path.exists() or sha256(spec.path) != release.sha256:
         subprocess.run(
             [
                 "gh",
                 "release",
                 "download",
-                spec.tag,
+                release.tag,
                 "--clobber",
                 "--dir",
                 str(spec.path.parent),
@@ -105,7 +132,7 @@ def download_problems(spec: ProblemSetSpec) -> Path:
             ],
             check=True,
         )
-        if sha256(spec.path) != spec.sha256:
+        if sha256(spec.path) != release.sha256:
             raise RuntimeError(f"{spec.path} does not match the pinned release checksum")
     return spec.path
 
