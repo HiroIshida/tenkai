@@ -18,7 +18,7 @@ from tenkai.compiler import generate
 def main(
     problem_set: str = "fetch",
     problems: Path | None = None,
-    multiplier: int = 128,
+    solves: int = 131_072,
     shuffle_seed: int = 42,
     repeats: int = 3,
     output: Path = Path("artifacts/vamp-bench"),
@@ -26,18 +26,19 @@ def main(
     """Measure VAMP throughput with the problems, order, and seeds of compare_rrtc.py.
 
     Args:
-        problem_set: Registered problem set (fetch or panda_spheres); downloaded with gh.
+        problem_set: Registered problem set (see problems.PROBLEM_SETS); releases are downloaded with gh.
         problems: Use this YAML instead of the registered set's download.
-        multiplier: Copies of each problem; copies replay the same seeds.
+        solves: Solves per batch, split evenly among the problems (1024 x 128 for fetch).
         shuffle_seed: Shuffle all copies once; repetitions replay the same order and seeds.
         repeats: Timed batches, following one warmup batch.
     """
     if problem_set not in PROBLEM_SETS:
         print(f"problem-set must be one of {sorted(PROBLEM_SETS)}", file=sys.stderr)
         raise SystemExit(2)
-    if repeats < 1 or multiplier < 1 or shuffle_seed < 0:
+    if repeats < 1 or not 0 < solves < 2**32 or shuffle_seed < 0:
         print(
-            "repeats and multiplier must be positive; shuffle-seed must be nonnegative",
+            "repeats must be positive; solves must fit positive uint32; "
+            "shuffle-seed must be nonnegative",
             file=sys.stderr,
         )
         raise SystemExit(2)
@@ -46,10 +47,12 @@ def main(
     problems = problems or download_problems(spec)
     model = generate(spec.urdf, spec.spheres, output / "model").model
     library = build_vamp(spec.urdf, spec.spheres, output / "adapter")
-    cases = load_problems(problems, model, multiplier)
+    cases = load_problems(problems, model, 1).repeated(solves)
     inputs = cases.batch().shuffled(shuffle_seed)
     batch = len(inputs)
-    print(f"{len(cases.goals)} different problems x {multiplier} = {batch:,} solves", flush=True)
+    print(
+        f"{len(cases.goals)} different problems x {cases.multiplier} = {batch:,} solves", flush=True
+    )
 
     print("Measuring VAMP...", flush=True)
     with planner(library, model, cases) as vamp:
@@ -60,7 +63,7 @@ def main(
         "problem_set": problem_set,
         "problems": str(problems.resolve()),
         "problems_sha256": sha256(problems),
-        "multiplier": multiplier,
+        "multiplier": cases.multiplier,
         "shuffle_seed": shuffle_seed,
         "repeats": repeats,
         "warmups": 1,

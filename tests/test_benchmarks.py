@@ -100,7 +100,7 @@ def test_throughput_counts_successes_and_excludes_warmup(
 @pytest.mark.parametrize(
     "args",
     [
-        ["--multiplier", "0"],
+        ["--solves", "0"],
         ["--batch-size", "0"],
         ["--batch-size", str(2**32)],
         ["--shuffle-seed", "-1"],

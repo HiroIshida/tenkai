@@ -36,6 +36,21 @@ start–goal motion. The set is downloaded from a
 [GitHub release](https://github.com/HiroIshida/tenkai/releases/tag/bench-panda-spheres-data-v1)
 on first use; its generator is in [#9](https://github.com/HiroIshida/tenkai/issues/9).
 
+## Single problems
+
+```sh
+uv run --locked python bench/compare_rrtc.py --problem-set panda_dual_bars
+uv run --locked --extra bench python bench/vamp_rrtc.py --problem-set panda_dual_bars --solves 16384
+```
+
+Solves one problem many times, each copy with its own seed. The problems are
+ported from [plainmp](https://github.com/HiroIshida/plainmp/tree/master/example/bench)
+and kept in [single_problems](single_problems):
+
+- `panda_dual_bars`: Panda swings around two vertical bars.
+- `panda_ceiled_dual_bars`: the same with a ceiling at 1 m.
+- `fetch_table`: Fetch moves its arm from above to below a table.
+
 ## VAMP
 
 ```sh
