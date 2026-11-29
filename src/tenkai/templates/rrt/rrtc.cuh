@@ -18,6 +18,8 @@ __host__ __device__ constexpr int rrtc_min_blocks() {
   return Shortcut ? 6 : 9;
 #elif defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 890
   return Shortcut ? 3 : 9;
+#elif defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 1200
+  return Shortcut ? 3 : 4;
 #else
   // Higher residency can spill the sphere batches.
   return 3;
@@ -39,7 +41,7 @@ __device__ __forceinline__ void rrtc_check_edge(RrtCandidate& candidate,
   const uint64_t waves = (checks + 31) / 32;
 
   for (uint64_t wave = 0; wave < waves; ++wave) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 890
+#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ == 890 || __CUDA_ARCH__ == 1200)
     const uint64_t sample = wave * 32 + lane;
 #else
     const uint64_t sample = uint64_t(lane) * waves + wave;
