@@ -139,7 +139,7 @@ def self_collision_sources(directory: Path, options: Options, members: int, cont
 
 
 @pytest.mark.parametrize("optimization", ["none", "basic", "algebraic"])
-@pytest.mark.parametrize("members", [1, 2])
+@pytest.mark.parametrize("members", [1, 2, 12])
 def test_self_collision_on_host(tmp_path: Path, optimization: Optimization, members: int) -> None:
     options = Options(optimization=optimization, ground=False)
     self_collision_sources(tmp_path, options, members, 3)
@@ -164,7 +164,7 @@ def test_self_collision_on_host(tmp_path: Path, optimization: Optimization, memb
 
 @pytest.mark.gpu
 @pytest.mark.parametrize("controls", [1, 3])
-@pytest.mark.parametrize("members", [1, 2])
+@pytest.mark.parametrize("members", [1, 2, 12])
 def test_self_collision_on_gpu(
     tmp_path: Path,
     controls: int,

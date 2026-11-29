@@ -28,7 +28,7 @@ class Options:
     """Code generation settings.
 
     sphere_batch_size is the maximum number of robot spheres on one link
-    sharing an obstacle traversal. It must be a positive integer and is fixed
+    tested by a collision leaf. It must be a positive integer and is fixed
     at compile time (default: 8).
     ground fixes whether every environment contains one Ground or none.
     """
@@ -155,7 +155,6 @@ class CollisionMode:
     mask_parameter: str
     lane_exit: str  # A lane returns as soon as it collides.
     vote: str  # Warp-wide return; every lane of the mask must have rejoined first.
-    type_argument: str
     typed_counts: bool
 
 
@@ -164,7 +163,6 @@ SCALAR = CollisionMode(
     mask_parameter="",
     lane_exit="    if (collision) return true;\n",
     vote="",
-    type_argument="",
     typed_counts=False,
 )
 WARP = CollisionMode(
@@ -172,7 +170,6 @@ WARP = CollisionMode(
     mask_parameter=", unsigned mask = 0xffffffffu",
     lane_exit="    if (!Cooperative && collision) return true;\n",
     vote="    if (Cooperative && __any_sync(mask, collision)) return true;\n",
-    type_argument="<Types>",
     typed_counts=True,
 )
 
@@ -276,7 +273,7 @@ class CollisionLeaves:
                     f"{self.radius(j)});\n"
                     for j in b
                 )
-                + "    }\n"
+                + "    if (collision) return true;\n    }\n"
                 for i in a
             )
             cost = SELF_TEST_COST * len(a) * len(b)
@@ -352,45 +349,6 @@ class CollisionLeaves:
         return f"    collision |= {name}({', '.join(arguments)});\n"
 
 
-def sphere_batch_collision(
-    body: CollisionBody,
-    leaves: CollisionLeaves,
-    spheres: Sequence[int],
-    *,
-    ground: bool,
-    specialize_types: bool = False,
-    bound: str | None = None,
-) -> None:
-    for primitive, field in (("Box", "boxes"), ("Sphere", "spheres"), ("Cylinder", "cylinders")):
-        # Arguments are defined before the loop instead of once per obstacle.
-        call = leaves.obstacle(primitive, spheres, body)
-        count = f"environment.{field}.count"
-        if specialize_types:
-            count = f"(Types & tenkai_f32::{primitive}Type ? {count} : 0)"
-        body.lines.append(
-            "#ifdef __CUDACC__\n"
-            "    #pragma unroll 1\n"
-            "#endif\n"
-            f"    for (size_t i = 0; i < {count}; ++i) {{\n"
-            f"        const tenkai_f32::{primitive}& obstacle = "
-            f"scene.{field}[environment.{field}.offset + i];\n"
-        )
-        # One nearby obstacle passes the scene-wide bound test; skip the far ones.
-        if bound is not None:
-            body.lines.append(
-                f"        if (!tenkai_f32::may_intersect(obstacle, {bound})) continue;\n"
-            )
-        body.lines.extend((call, "    }\n"))
-
-    if ground:
-        call = leaves.obstacle("Ground", spheres, body)
-        body.lines.append(
-            "    {\n"
-            "        const tenkai_f32::Ground& obstacle = scene.grounds[environment_id];\n"
-            f"{call}    }}\n"
-        )
-
-
 def collision_definition(name: str, qualifier: str, body: str, mode: CollisionMode) -> str:
     return (
         f"\n{mode.template_header}__device__ {qualifier} bool {name}(\n"
@@ -443,44 +401,53 @@ def link_collision_body(
             links.setdefault(link, []).append(index)
 
     for link, indices in links.items():
-        batches = [
-            indices[start : start + options.sphere_batch_size]
-            for start in range(0, len(indices), options.sphere_batch_size)
-        ]
         bound = geometry.bounds.get(link)
         with body.block("    {\n"):
-            if bound is None:
-                for batch in batches:
-                    sphere_batch_collision(
-                        body,
-                        leaves,
-                        batch,
-                        ground=options.ground,
-                        specialize_types=mode.typed_counts,
-                    )
-                    body.lines.extend((mode.lane_exit, mode.vote))
-                continue
+            if bound is not None:
+                body.lines.append(
+                    f"    const tenkai_f32::Sphere enclosing = {{{body.point(bound.center)}, "
+                    f"{number(bound.sphere.radius)}f}};\n"
+                )
 
-            body.lines.append(
-                f"    const tenkai_f32::Sphere enclosing = {{{body.point(bound.center)}, "
-                f"{number(bound.sphere.radius)}f}};\n"
-            )
-            scene_test = (
-                f"    if (tenkai_f32::may_intersect{mode.type_argument}"
-                "(scene, environment_id, enclosing)) {\n"
-            )
-            with body.block(scene_test):
-                for batch in batches:
-                    sphere_batch_collision(
-                        body,
-                        leaves,
-                        batch,
-                        ground=options.ground,
-                        specialize_types=mode.typed_counts,
-                        bound="enclosing",
+            for primitive, field in (
+                ("Box", "boxes"),
+                ("Sphere", "spheres"),
+                ("Cylinder", "cylinders"),
+                ("Ground", "grounds"),
+            ):
+                if primitive == "Ground":
+                    if not options.ground:
+                        continue
+                    opening = "    {\n"
+                    index_expression = "environment_id"
+                else:
+                    count = f"environment.{field}.count"
+                    if mode.typed_counts:
+                        count = f"(Types & tenkai_f32::{primitive}Type ? {count} : 0)"
+                    opening = (
+                        "#ifdef __CUDACC__\n"
+                        "    #pragma unroll 1\n"
+                        "#endif\n"
+                        f"    for (size_t i = 0; i < {count}; ++i) {{\n"
                     )
-                    body.lines.append(mode.lane_exit)
-            # Skipped lanes must rejoin before a vote using the caller's mask.
+                    index_expression = f"environment.{field}.offset + i"
+
+                with body.block(opening):
+                    body.lines.append(
+                        f"    const tenkai_f32::{primitive}& obstacle = "
+                        f"scene.{field}[{index_expression}];\n"
+                    )
+                    gate = (
+                        "    if (tenkai_f32::may_intersect(obstacle, enclosing)) {\n"
+                        if bound is not None
+                        else "    {\n"
+                    )
+                    with body.block(gate):
+                        for start in range(0, len(indices), options.sphere_batch_size):
+                            batch = indices[start : start + options.sphere_batch_size]
+                            body.lines.append(leaves.obstacle(primitive, batch, body))
+                            body.lines.append(mode.lane_exit)
+            # All obstacle traversals rejoin before voting with the caller's mask.
             body.lines.append(mode.vote)
 
 

@@ -31,8 +31,8 @@ def main(
         scheduling: Schedule with a live budget of 64.
         no_scheduling: Disable scheduling (the default).
         live_budget: Schedule with a nonnegative live-value budget.
-        sphere_batch_size: Compile-time maximum robot spheres on one link sharing
-            an obstacle traversal. Must be positive.
+        sphere_batch_size: Compile-time maximum robot spheres on one link tested
+            by a collision leaf. Must be positive.
         ground: Require exactly one Ground in every environment.
     """
     if scheduling:
