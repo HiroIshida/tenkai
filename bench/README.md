@@ -17,6 +17,19 @@ The problem set is downloaded from a
 on first use. Each scene has one to eight boxes, spheres, and cylinders on a
 ground plane.
 
+## VAMP
+
+```sh
+uv run --locked --extra bench python bench/vamp_rrtc.py
+```
+
+Runs single-threaded [VAMP](https://github.com/KavrakiLab/vamp) 0.6.4
+RRT-Connect on the same problems, order, and seeds. VAMP's Fetch model is patched
+to match tenkai's: closed fingers, no base environment checks, the same joint
+bounds and motion resolution, and exact ground and cylinder checks. The adapter
+is built on first use and needs a C++17 compiler, Eigen 3.4, and network access.
+Results are written to `artifacts/vamp-bench/results.json`.
+
 ## Compiler
 
 ```sh
