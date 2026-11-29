@@ -6,6 +6,13 @@
 uv run --locked python bench/compare_rrtc.py --backend cuda  # or hip
 ```
 
+Select the CUDA target explicitly to enable GPU-specific tuning:
+
+```sh
+uv run --locked python bench/compare_rrtc.py --arch compute_89  # RTX 4090
+uv run --locked python bench/compare_rrtc.py --arch compute_120 --batch-size 16384  # RTX 5090
+```
+
 Solves 1,024 Fetch problems, each repeated 1,024 times in shuffled order, and
 reports successful solves per second. The whole workload is queued in one call;
 finished GPU workers take the next problem. Times are wall time of the Python
