@@ -1,0 +1,120 @@
+# Panda spheres and self-collision pairs from KavrakiLab/vamp v0.6.4.
+# SPDX-License-Identifier: Apache-2.0
+
+control_joint_names:
+  - panda_joint1
+  - panda_joint2
+  - panda_joint3
+  - panda_joint4
+  - panda_joint5
+  - panda_joint6
+  - panda_joint7
+
+self_collision_pairs:
+  - [panda_link0, panda_link5]
+  - [panda_link0, panda_link6]
+  - [panda_link0, panda_link7]
+  - [panda_link0, panda_hand]
+  - [panda_link0, panda_leftfinger]
+  - [panda_link0, panda_rightfinger]
+  - [panda_link1, panda_link5]
+  - [panda_link1, panda_link6]
+  - [panda_link1, panda_link7]
+  - [panda_link1, panda_hand]
+  - [panda_link1, panda_leftfinger]
+  - [panda_link1, panda_rightfinger]
+  - [panda_link2, panda_link5]
+  - [panda_link2, panda_link7]
+  - [panda_link2, panda_hand]
+  - [panda_link2, panda_leftfinger]
+  - [panda_link2, panda_rightfinger]
+  - [panda_link5, panda_link7]
+  - [panda_link5, panda_hand]
+  - [panda_link5, panda_leftfinger]
+  - [panda_link5, panda_rightfinger]
+
+only_self_collision_links:
+  - panda_link0
+
+collision_spheres:
+  panda_link0:
+    spheres:
+      - [0.0, 0.0, 0.05, 0.08]
+  panda_link1:
+    spheres:
+      - [0.0, -0.08, 0.0, 0.06]
+      - [0.0, -0.03, 0.0, 0.06]
+      - [0.0, 0.0, -0.12, 0.06]
+      - [0.0, 0.0, -0.17, 0.06]
+  panda_link2:
+    spheres:
+      - [0.0, 0.0, 0.03, 0.06]
+      - [0.0, 0.0, 0.08, 0.06]
+      - [0.0, -0.12, 0.0, 0.06]
+      - [0.0, -0.17, 0.0, 0.06]
+  panda_link3:
+    spheres:
+      - [0.0, 0.0, -0.1, 0.06]
+      - [0.0, 0.0, -0.06, 0.05]
+      - [0.08, 0.06, 0.0, 0.055]
+      - [0.08, 0.02, 0.0, 0.055]
+  panda_link4:
+    spheres:
+      - [-0.08, 0.095, 0.0, 0.06]
+      - [0.0, 0.0, 0.02, 0.055]
+      - [0.0, 0.0, 0.06, 0.055]
+      - [-0.08, 0.06, 0.0, 0.055]
+  panda_link5:
+    spheres:
+      - [0.0, 0.055, 0.0, 0.06]
+      - [0.0, 0.075, 0.0, 0.06]
+      - [0.0, 0.0, -0.22, 0.06]
+      - [0.0, 0.05, -0.18, 0.05]
+      - [0.01, 0.08, -0.14, 0.025]
+      - [0.01, 0.085, -0.11, 0.025]
+      - [0.01, 0.09, -0.08, 0.025]
+      - [0.01, 0.095, -0.05, 0.025]
+      - [-0.01, 0.08, -0.14, 0.025]
+      - [-0.01, 0.085, -0.11, 0.025]
+      - [-0.01, 0.09, -0.08, 0.025]
+      - [-0.01, 0.095, -0.05, 0.025]
+  panda_link6:
+    spheres:
+      - [0.0, 0.0, 0.0, 0.05]
+      - [0.08, -0.01, 0.0, 0.05]
+      - [0.08, 0.035, 0.0, 0.052]
+  panda_link7:
+    spheres:
+      - [0.0, 0.0, 0.07, 0.05]
+      - [0.02, 0.04, 0.08, 0.025]
+      - [0.04, 0.02, 0.08, 0.025]
+      - [0.04, 0.06, 0.085, 0.02]
+      - [0.06, 0.04, 0.085, 0.02]
+  panda_hand:
+    spheres:
+      - [0.0, -0.075, 0.01, 0.028]
+      - [0.0, -0.045, 0.01, 0.028]
+      - [0.0, -0.015, 0.01, 0.028]
+      - [0.0, 0.015, 0.01, 0.028]
+      - [0.0, 0.045, 0.01, 0.028]
+      - [0.0, 0.075, 0.01, 0.028]
+      - [0.0, -0.075, 0.03, 0.026]
+      - [0.0, -0.045, 0.03, 0.026]
+      - [0.0, -0.015, 0.03, 0.026]
+      - [0.0, 0.015, 0.03, 0.026]
+      - [0.0, 0.045, 0.03, 0.026]
+      - [0.0, 0.075, 0.03, 0.026]
+      - [0.0, -0.075, 0.05, 0.024]
+      - [0.0, -0.045, 0.05, 0.024]
+      - [0.0, -0.015, 0.05, 0.024]
+      - [0.0, 0.015, 0.05, 0.024]
+      - [0.0, 0.045, 0.05, 0.024]
+      - [0.0, 0.075, 0.05, 0.024]
+  panda_leftfinger:
+    spheres:
+      - [0.0, 0.015, 0.022, 0.012]
+      - [0.0, 0.008, 0.044, 0.012]
+  panda_rightfinger:
+    spheres:
+      - [0.0, -0.015, 0.022, 0.012]
+      - [0.0, -0.008, 0.044, 0.012]

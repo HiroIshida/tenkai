@@ -1,4 +1,4 @@
-"""VAMP RRT-Connect with the benchmark's Fetch model and obstacle semantics."""
+"""VAMP RRT-Connect with the benchmark robot models and obstacle semantics."""
 
 import ctypes as ct
 import re
@@ -17,25 +17,36 @@ from tenkai import sdf
 from tenkai.compiler import ModelMetadata
 
 SOURCE = Path(__file__).with_name("vamp")
-FETCH_URDF_SHA256 = "7d12a318714142f348cbde910ccb1262316103962d458a103f7f3b953ad84249"
-FETCH_SPHERES_SHA256 = "03b2cdf9d20643cc96b28757d98901508207ceb53d26d3a092269cb5ec66a471"
-FETCH_HEADER_SHA256 = "1f3d80e407c2d3d8ca66c0739ffbd167b5bdc3c795b61a027680d91ffd2a4247"
+MODEL_HASHES = {
+    "Fetch": (
+        "7d12a318714142f348cbde910ccb1262316103962d458a103f7f3b953ad84249",
+        "03b2cdf9d20643cc96b28757d98901508207ceb53d26d3a092269cb5ec66a471",
+        "1f3d80e407c2d3d8ca66c0739ffbd167b5bdc3c795b61a027680d91ffd2a4247",
+    ),
+    "Panda": (
+        "5d0db34a8f2fc5c731cf618caf56d4e1554eb125eea20a0d2ec83f60224bd5b9",
+        "19825963a762d37425b29fde1148745df4ff1480ce4394af8b57cd567867216f",
+        "5f3b744a01b248452cf88f01e686fec10b6e4d5adbc40a6b252bb6fb30ff2232",
+    ),
+}
 FloatArray = npt.NDArray[np.float32]
 FLOATS = np.ctypeslib.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS")
 
 
 def build_vamp(urdf: Path, spheres: Path, output: Path) -> ct.CDLL:
-    if sha256(urdf) != FETCH_URDF_SHA256 or sha256(spheres) != FETCH_SPHERES_SHA256:
-        raise ValueError("the VAMP baseline requires the bundled Fetch URDF and collision spheres")
+    hashes = (sha256(urdf), sha256(spheres))
+    robot = next((name for name, expected in MODEL_HASHES.items() if hashes == expected[:2]), None)
+    if robot is None:
+        raise ValueError("the VAMP baseline requires a bundled Fetch or Panda model")
     include = Path(str(distribution("vamp-planner").locate_file("include")))
-    fetch = include / "vamp/robots/fetch.hh"
-    if sha256(fetch) != FETCH_HEADER_SHA256:
+    header = Path(f"vamp/robots/{robot.lower()}.hh")
+    if sha256(include / header) != MODEL_HASHES[robot][2]:
         raise ValueError(
-            "the VAMP Fetch adapter requires the headers shipped with vamp-planner 0.6.4"
+            f"the VAMP {robot} adapter requires the headers shipped with vamp-planner 0.6.4"
         )
     overlay = output.resolve() / "include"
     files = {
-        "vamp/robots/fetch.hh": adapt_fetch(fetch.read_text()),
+        str(header): adapt_robot((include / header).read_text(), robot),
         "vamp/collision/environment.hh": adapt_environment(
             (include / "vamp/collision/environment.hh").read_text()
         ),
@@ -59,6 +70,7 @@ def build_vamp(urdf: Path, spheres: Path, output: Path) -> ct.CDLL:
                 "-DCMAKE_BUILD_TYPE=Release",
                 f"-DVAMP_INCLUDE={include}",
                 f"-DVAMP_OVERLAY={overlay}",
+                f"-DVAMP_ROBOT={robot}",
                 f"-DVAMP_MOTION_DENSITY={round(1 / RESOLUTION)}",
             ],
             ["cmake", "--build", str(build), "--parallel", "2"],
@@ -81,6 +93,9 @@ def planner(library: ct.CDLL, model: ModelMetadata, cases: ProblemSet) -> Iterat
 class VampPlanner:
     def __init__(self, library: ct.CDLL, model: ModelMetadata, cases: ProblemSet) -> None:
         self.library = library
+        library.vamp_sphere_count.argtypes = []
+        library.vamp_sphere_count.restype = ct.c_uint32
+        self.sphere_count = int(library.vamp_sphere_count())
         library.vamp_create.argtypes = [FLOATS, FLOATS, ct.c_uint32, ct.c_uint32, ct.c_float]
         library.vamp_create.restype = ct.c_void_p
         library.vamp_destroy.argtypes = [ct.c_void_p]
@@ -140,7 +155,7 @@ class VampPlanner:
         )
 
     def spheres(self, configuration: npt.ArrayLike) -> FloatArray:
-        output = np.empty((111, 4), dtype=np.float32)
+        output = np.empty((self.sphere_count, 4), dtype=np.float32)
         self.library.vamp_spheres(np.asarray(configuration, dtype=np.float32), output)
         return output
 
@@ -154,13 +169,15 @@ class VampPlanner:
         return solve
 
 
-def adapt_fetch(source: str) -> str:
-    source = source.replace("0.056925", "0.006925").replace(
-        "0.0569249987602234", "0.0069249987602234"
-    )
+def adapt_robot(source: str, robot: str) -> str:
+    if robot == "Fetch":
+        source = source.replace("0.056925", "0.006925").replace(
+            "0.0569249987602234", "0.0069249987602234"
+        )
+    base = "base_link" if robot == "Fetch" else "panda_link0"
     # Base spheres overlap the floor but still participate in self collision.
     source = re.sub(
-        r"            // base_link\n            if \(sphere_environment_in_collision.*?\n            }\n",
+        rf"            // {base}\n            if \(sphere_environment_in_collision.*?\n            }}\n",
         "",
         source,
         flags=re.DOTALL,

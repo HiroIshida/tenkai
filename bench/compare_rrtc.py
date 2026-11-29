@@ -42,11 +42,11 @@ def main(
     """Measure tenkai GPU throughput on shuffled problems.
 
     Args:
-        problem_set: Registered problem set; downloaded from a GitHub release with gh.
+        problem_set: Registered problem set (fetch or panda_spheres); downloaded with gh.
         problems: Use this YAML instead of the registered set's download.
         urdf: Robot model; defaults to the registered set's.
         spheres: Collision spheres; defaults to the registered set's.
-        multiplier: Copies of each problem; 1024 Fetch problems x 1024 = 1,048,576 solves.
+        multiplier: Copies of each problem; 1024 problems x 1024 = 1,048,576 solves.
         batch_size: Maximum concurrent GPU searches; completed workers take the next problem.
         shuffle_seed: Shuffle all copies once; repetitions replay the same order and seeds.
         repeats: Timed batches, following one warmup batch.
@@ -83,6 +83,7 @@ def main(
     report = {
         "batch": batch,
         "problem_count": len(cases.goals),
+        "problem_set": problem_set,
         "multiplier": cases.multiplier,
         "shuffle_seed": shuffle_seed,
         "input_order_sha256": hashlib.sha256(inputs.ids.tobytes()).hexdigest(),

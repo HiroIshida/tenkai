@@ -9,7 +9,7 @@ from pathlib import Path
 
 import tyro
 from compare_rrtc import measure
-from problems import CONFIG, PROBLEM_SETS, RESOLUTION, download_problems, load_problems
+from problems import CONFIG, PROBLEM_SETS, RESOLUTION, download_problems, load_problems, sha256
 from vamp_baseline import build_vamp, planner
 
 from tenkai.compiler import generate
@@ -26,7 +26,7 @@ def main(
     """Measure VAMP throughput with the problems, order, and seeds of compare_rrtc.py.
 
     Args:
-        problem_set: Registered problem set; downloaded from a GitHub release with gh.
+        problem_set: Registered problem set (fetch or panda_spheres); downloaded with gh.
         problems: Use this YAML instead of the registered set's download.
         multiplier: Copies of each problem; copies replay the same seeds.
         shuffle_seed: Shuffle all copies once; repetitions replay the same order and seeds.
@@ -57,6 +57,9 @@ def main(
     report = {
         "batch": batch,
         "problem_count": len(cases.goals),
+        "problem_set": problem_set,
+        "problems": str(problems.resolve()),
+        "problems_sha256": sha256(problems),
         "multiplier": multiplier,
         "shuffle_seed": shuffle_seed,
         "repeats": repeats,
