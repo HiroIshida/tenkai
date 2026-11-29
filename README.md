@@ -15,6 +15,16 @@ for GPUs. It also builds on my earlier projects,
 
 See [PORTING.md](PORTING.md) for porting credits (whether ported manually or with AI assistance).
 
+## Benchmark
+
+<img width="700" alt="Successful solves per second" src="https://github.com/user-attachments/assets/694031c0-45fd-40da-9cd5-f500744f8922" />
+
+RRT-Connect on 1,024 different Fetch problems (1 to 8 obstacles each), comparing
+tenkai ([4e44fba](https://github.com/HiroIshida/tenkai/commit/4e44fba)) on an AMD
+Radeon RX 9070 XT with single-threaded VAMP 0.6.4 on a Ryzen 9 9900X. 
+median of three timed repeats. VAMP's Fetch model is adapted to match tenkai's.
+These results use an RX 9070 XT, not a top-end consumer GPU (like RTX 4090 or 5090).
+
 ## Setup
 
 Requires [uv](https://docs.astral.sh/uv/) and a CUDA or HIP (wave32)
@@ -61,5 +71,3 @@ uv run --extra visualize python example/rrtc.py --visualize
 For more usage details, see the [example directory](example/).
 To add your own robot, use the [Fetch robot configuration](assets/fetch/collision.yaml)
 as a reference.
-
-[Benchmarks](bench/README.md)
