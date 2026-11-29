@@ -12,12 +12,17 @@
 namespace tenkai_f32 {
 enum class RrtPreparation : unsigned char { Search, InvalidStart, InvalidGoal };
 
+template <bool Shortcut>
+__host__ __device__ constexpr int rrtc_min_blocks() {
 #ifdef __HIPCC__
-constexpr int rrtc_min_blocks = 6;
+  return 6;
+#elif defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 890
+  return Shortcut ? 3 : 9;
 #else
-// A higher residency target spills the sphere batches on CUDA.
-constexpr int rrtc_min_blocks = 3;
+  // Higher residency can spill the sphere batches.
+  return 3;
 #endif
+}
 
 // Every interpolation point is required; reverse edges include their new
 // source.
@@ -34,7 +39,11 @@ __device__ __forceinline__ void rrtc_check_edge(RrtCandidate& candidate,
   const uint64_t waves = (checks + 31) / 32;
 
   for (uint64_t wave = 0; wave < waves; ++wave) {
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 890
+    const uint64_t sample = wave * 32 + lane;
+#else
     const uint64_t sample = uint64_t(lane) * waves + wave;
+#endif
     bool hit = false;
     const unsigned mask = __ballot_sync(0xffffffffu, sample < checks);
 
@@ -317,7 +326,7 @@ extern "C" __global__ void tenkai_rrtc_prepare(
 template <unsigned Types = tenkai_f32::AllTypes,
           bool ZeroReference = false,
           bool Shortcut = true>
-__global__ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks) void tenkai_rrtc(
+__global__ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks<Shortcut>()) void tenkai_rrtc(
     const tenkai_f32::RrtProblem* problems,
     size_t problem_count,
     size_t worker_count,
