@@ -181,12 +181,8 @@ __device__ inline uint32_t shortcut_path(Scalar* path,
             replacement <= cumulative[b.right] - cumulative[a.left];
       }
       if (state.candidate) {
-        double count = 1;
-        for (uint32_t d = 0; d < rrt_dimension; ++d) {
-          count = fmax(count, ceil(fabs(double(b.q[d]) - double(a.q[d])) /
-                                   double(space.resolution[d])));
-        }
-        state.segments = static_cast<uint32_t>(count);
+        state.segments =
+            static_cast<uint32_t>(rrt_segments<double>(a.q, b.q, space));
       }
     }
     __syncwarp();

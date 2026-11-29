@@ -41,6 +41,10 @@ STATUSES: tuple[Status, ...] = (
     "invalid_goal",
 )
 
+type ResolutionNorm = Literal["l2", "linf"]
+
+RESOLUTION_NORMS: tuple[ResolutionNorm, ...] = ("l2", "linf")
+
 
 @dataclass(frozen=True)
 class RRTConfig:
@@ -82,15 +86,26 @@ class RRTBuild:
         problem_count: int = 1,
         batch_size: int | None = None,
         resolution: float = 0.05,
+        resolution_norm: ResolutionNorm = "l2",
     ) -> "Planner":
         """Allocate a planner; close it explicitly or use it as a context manager.
+
+        Edges are checked at interpolated configurations spaced at most resolution
+        apart in resolution_norm ("l2" or "linf").
 
         batch_size bounds how many problems are searched at once, and with it the GPU
         search memory; a worker that finishes takes the next problem. None searches
         every problem at once.
         """
         return Planner(
-            self.library, self.model, config, problem_count, geometry, resolution, batch_size
+            self.library,
+            self.model,
+            config,
+            problem_count,
+            geometry,
+            resolution,
+            resolution_norm,
+            batch_size,
         )
 
 
@@ -179,7 +194,7 @@ def unsigned_array[T: (np.uint32, np.uint64)](
 
 
 def sampling_space(
-    joints: Sequence[ControlJoint], resolution: float
+    joints: Sequence[ControlJoint], resolution: float, norm: ResolutionNorm
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
     """Return control bounds and per-joint resolution after checking them as the planner stores them.
 
@@ -200,8 +215,11 @@ def sampling_space(
         raise ValueError("control joint bounds must be finite and increasing in float32")
     if not (np.isfinite(resolution32).all() and (resolution32 > 0).all()):
         raise ValueError("resolution must be finite and positive in float32")
-    steps = np.ceil(span / resolution32.astype(np.float64))
-    if (steps > np.iinfo(np.uint32).max - 1).any():
+    if norm not in RESOLUTION_NORMS:
+        raise ValueError(f"resolution_norm must be one of {RESOLUTION_NORMS}")
+    scaled = span / resolution32.astype(np.float64)
+    steps = np.ceil(np.linalg.norm(scaled) if norm == "l2" else scaled.max())
+    if steps > np.iinfo(np.uint32).max - 1:
         raise ValueError("resolution is too small for the control joint bounds")
 
     return lower, upper, resolutions
@@ -234,6 +252,7 @@ def _configure_library(library: ct.CDLL) -> None:
         floats,
         floats,
         floats,
+        ct.c_uint32,
         ct.POINTER(ct.c_void_p),
     ]
     library.rrtc_create_scene.restype = ct.c_int
@@ -285,6 +304,7 @@ class Planner:
         problem_count: int,
         geometry: Geometry,
         resolution: float,
+        resolution_norm: ResolutionNorm = "l2",
         batch_size: int | None = None,
     ) -> None:
         check_count(problem_count, "problem_count")
@@ -301,7 +321,9 @@ class Planner:
 
         self.max_nodes = config.max_nodes
         self._path_lengths: list[int] | None = None
-        lower, upper, resolutions = sampling_space(model["control_joints"], resolution)
+        lower, upper, resolutions = sampling_space(
+            model["control_joints"], resolution, resolution_norm
+        )
 
         self.handle = ct.c_void_p()
         self.library = ct.CDLL(str(Path(library).resolve()))
@@ -323,6 +345,7 @@ class Planner:
             lower,
             upper,
             resolutions,
+            RESOLUTION_NORMS.index(resolution_norm),
             ct.byref(self.handle),
         )
         self.check(status)

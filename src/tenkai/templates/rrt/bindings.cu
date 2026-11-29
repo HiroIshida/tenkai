@@ -58,7 +58,8 @@ struct Context {
           HostArray<model::Ground> host_grounds,
           const double* lower,
           const double* upper,
-          const double* resolution)
+          const double* resolution,
+          model::RrtNorm norm)
       : problem_count(problems),
         environments(host_environments.count),
         boxes(host_boxes.count),
@@ -71,6 +72,7 @@ struct Context {
       space.upper[d] = Scalar(upper[d]);
       space.resolution[d] = Scalar(resolution[d]);
     }
+    space.norm = norm;
     environments.upload(host_environments.data, host_environments.count);
     boxes.upload(host_boxes.data, host_boxes.count);
     spheres.upload(host_spheres.data, host_spheres.count);
@@ -117,6 +119,7 @@ extern "C" int rrtc_create_scene(const tenkai::RrtConfig* config,
                                  const double* lower,
                                  const double* upper,
                                  const double* resolution,
+                                 uint32_t resolution_norm,
                                  void** output) {
   return boundary([&] {
     if (!output) {
@@ -125,7 +128,8 @@ extern "C" int rrtc_create_scene(const tenkai::RrtConfig* config,
     *output = nullptr;
 
     if (!config || !problems || !workers || !environment_count || !lower ||
-        !upper || !resolution) {
+        !upper || !resolution ||
+        resolution_norm > uint32_t(model::RrtNorm::LInf)) {
       throw std::invalid_argument("invalid RRT creation arguments");
     }
 
@@ -133,7 +137,8 @@ extern "C" int rrtc_create_scene(const tenkai::RrtConfig* config,
     *output = new Context(*config, problems, workers,
                           {environments, environment_count}, {boxes, box_count},
                           {spheres, sphere_count}, {cylinders, cylinder_count},
-                          {grounds, ground_count}, lower, upper, resolution);
+                          {grounds, ground_count}, lower, upper, resolution,
+                          model::RrtNorm(resolution_norm));
   });
 }
 
