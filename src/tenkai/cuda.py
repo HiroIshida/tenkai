@@ -236,14 +236,15 @@ class CollisionBody:
 
 
 class CollisionLeaves:
-    """Sphere tests as device functions of the link poses they read.
+    """Sphere tests as device functions of their required inputs.
 
     Sphere centers are computed inside the leaf, so they never occupy registers
     in the caller. Leaves are shared by every collision function of a source.
     """
 
-    def __init__(self, geometry: CollisionDag) -> None:
+    def __init__(self, geometry: CollisionDag, cached_inputs: tuple[NodeId, ...] = ()) -> None:
         self.geometry = geometry
+        self.cached_inputs = cached_inputs
         self.parameters: dict[str, list[NodeId]] = {}
         self.definitions: list[str] = []
 
@@ -277,9 +278,8 @@ class CollisionLeaves:
                 for i in a
             )
             cost = SELF_TEST_COST * len(a) * len(b)
-            # Self pairs reuse link poses across many tests; taking joints
-            # lets the caller drop each pose once its bound is known.
-            self.define(name, [*a, *b], "", tests, cost, set())
+            # Recomputing poses inside the leaf keeps them out of the caller.
+            self.define(name, [*a, *b], "", tests, cost, set(self.cached_inputs))
         return self.call(name, [], body)
 
     def center(self, sphere: int) -> str:
@@ -375,6 +375,8 @@ def collision_function(
         "    const tenkai_f32::Environment environment = scene.environments[environment_id];\n"
         "    bool collision = false;\n"
     )
+    if mode == WARP:
+        body.define(leaves.cached_inputs)
     link_collision_body(body, geometry, spheres, leaves, options, mode)
     self_collision_body(body, geometry, leaves, mode)
     source = "".join(body.lines) + "    return collision;\n"
@@ -560,19 +562,29 @@ def generate_rrt_sources(
         for index, center in enumerate(geometry.centers)
         if any(dependent[node] for node in center)
     ]
-    leaves = CollisionLeaves(geometry)
-    functions = collision_function(
-        "tenkai_collision_one",
-        geometry,
-        range(len(spheres)),
-        leaves,
-        options,
-        "__noinline__",
+
+    def collision_sources(cached_inputs: tuple[NodeId, ...]) -> str:
+        leaves = CollisionLeaves(geometry, cached_inputs)
+        functions = collision_function(
+            "tenkai_collision_one",
+            geometry,
+            range(len(spheres)),
+            leaves,
+            options,
+            "__noinline__",
+        )
+        functions += collision_function(
+            "tenkai_collision_moving", geometry, moving, leaves, options, "__forceinline__", WARP
+        )
+        return "".join(leaves.definitions) + functions
+
+    # Sharing full poses would keep too many values live in the caller.
+    needed = geometry.dag.required_nodes([node for center in geometry.centers for node in center])
+    trigonometry = tuple(
+        NodeId(i)
+        for i, node in enumerate(geometry.dag.nodes)
+        if needed[i] and isinstance(node, Trig)
     )
-    functions += collision_function(
-        "tenkai_collision_moving", geometry, moving, leaves, options, "__forceinline__", WARP
-    )
-    functions = "".join(leaves.definitions) + functions
 
     replacements: list[tuple[str, str | int]] = [
         ("HAS_GROUND", str(options.ground).lower()),
@@ -581,7 +593,8 @@ def generate_rrt_sources(
         ("DIMENSION", len(controls)),
         ("FK_DOF", len(kin.joints)),
         ("CONTROLS", ", ".join(map(str, controls))),
-        ("COLLISION_FUNCTIONS", functions),
+        ("COLLISION_FUNCTIONS", collision_sources(())),
+        ("CACHED_COLLISION_FUNCTIONS", collision_sources(trigonometry)),
         ("COLLISION_KERNEL", collision_kernel(kin, spheres)),
     ]
 
