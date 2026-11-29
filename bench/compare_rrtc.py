@@ -99,12 +99,13 @@ def main(
         "arch": arch,
         "config": asdict(CONFIG),
         "resolution": RESOLUTION,
+        "resolution_norm": "l2",
         "tenkai": timing,
         "timing": "Python API wall time per batch; builds/setup excluded. "
         "GPU reuses buffers and includes input, result and packed path transfers. "
         "Explicit path retrieval is excluded. Repetitions replay the same shuffled inputs.",
         "sampling": "Each copy uses seed 42 + case index, with uniform sampling "
-        "and L-infinity edge interpolation.",
+        "and L2 edge interpolation.",
     }
     (output / "results.json").write_text(json.dumps(report, indent=2) + "\n")
     print(
