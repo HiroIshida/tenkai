@@ -1,11 +1,11 @@
-# tenkai [![CI](https://github.com/HiroIshida/tenkai/actions/workflows/ci.yml/badge.svg)](https://github.com/HiroIshida/tenkai/actions/workflows/ci.yml) [![PyPI](https://img.shields.io/pypi/v/tenkai.svg)](https://pypi.org/project/tenkai/) **(very early alpha !)**
+# tenkai [![CI](https://github.com/HiroIshida/tenkai/actions/workflows/ci.yml/badge.svg)](https://github.com/HiroIshida/tenkai/actions/workflows/ci.yml) [![PyPI](https://img.shields.io/pypi/v/tenkai.svg)](https://pypi.org/project/tenkai/) (alpha)
 
 tenkai (展開 in Japanese) is a GPU-accelerated batched motion planner (rrtc only for now).
 It generates robot-specific kernels from URDF models and plans paths from Python
 on NVIDIA CUDA or AMD HIP GPUs.
 
-It is designed for solving a large number of different problems at once, not for
-solving a single planning problem as fast as possible (for that, use [VAMP](https://github.com/KavrakiLab/vamp)!).
+It is designed for throughput (many solves at once), not latency
+(one solve as fast as possible; for that, use [VAMP](https://github.com/KavrakiLab/vamp)!).
 
 tenkai is heavily inspired by VAMP's
 robot-specific code generation and vectorized collision checking, adapted here
@@ -17,13 +17,16 @@ See [PORTING.md](PORTING.md) for porting credits (whether ported manually or wit
 
 ## Benchmark
 
-<img width="700" alt="Successful solves per second" src="https://github.com/user-attachments/assets/694031c0-45fd-40da-9cd5-f500744f8922" />
+RRT-Connect successful solves per second of tenkai 0.2.0 vs. single-threaded VAMP 0.6.4;
+parentheses show throughput relative to VAMP. See [bench/](bench/) for setup and reproduction.
 
-RRT-Connect on 1,024 different Fetch problems (1 to 8 obstacles each), comparing
-tenkai ([4e44fba](https://github.com/HiroIshida/tenkai/commit/4e44fba)) on an AMD
-Radeon RX 9070 XT with single-threaded VAMP 0.6.4 on a Ryzen 9 9900X. 
-median of three timed repeats. VAMP's Fetch model is adapted to match tenkai's.
-These results use an RX 9070 XT, not a top-end consumer GPU (like RTX 4090 or 5090).
+**Multiple problems**: 1,024 different scenes solved in parallel.
+
+<img width="700" alt="Throughput on diverse scenes" src="https://github.com/user-attachments/assets/59af0388-924b-40ef-a6ca-da7fb7a31961" />
+
+**Single problem**: one scene solved in parallel with different seeds.
+
+<img width="700" alt="Throughput on single problems" src="https://github.com/user-attachments/assets/df2d9e7a-e315-4661-958e-ee29bce6227c" />
 
 ## Setup
 
