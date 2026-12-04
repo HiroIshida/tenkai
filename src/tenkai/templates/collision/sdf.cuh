@@ -169,8 +169,6 @@ __device__ inline bool intersects(const Cylinder& cylinder,
   const Scalar axial = fabsf(p.z) - cylinder.height * Scalar(0.5);
   const Scalar z = fmaxf(axial, Scalar(0));
   const Scalar limit = squared_sqrt_limit(radius);
-  if (z * z > limit)
-    return false;
   const Scalar radial = sqrtf(p.x * p.x + p.y * p.y) - cylinder.radius;
   const Scalar r = fmaxf(radial, Scalar(0));
   return r * r + z * z <= limit;
