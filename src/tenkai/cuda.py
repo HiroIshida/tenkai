@@ -173,14 +173,6 @@ WARP = CollisionMode(
     typed_counts=True,
 )
 
-# Relative cost of one sphere test, used only to choose between inlining and
-# calling a leaf.
-TEST_COSTS = {"Box": 45, "Sphere": 14, "Cylinder": 44, "Ground": 2}
-SELF_TEST_COST = 14
-# An inlined leaf's temporaries add to its caller's register demand, so larger
-# leaves are called instead.
-INLINE_COST_LIMIT = 100
-
 
 class CollisionBody:
     """Caller-side collision source.
@@ -257,8 +249,7 @@ class CollisionLeaves:
                 for i in spheres
             )
             parameter = f"const tenkai_f32::{kind}& obstacle"
-            cost = TEST_COSTS[kind] * len(spheres)
-            self.define(name, spheres, parameter, tests, cost, self.poses(spheres))
+            self.define(name, spheres, parameter, tests, self.poses(spheres))
         return self.call(name, ["obstacle"], body)
 
     def self_pair(
@@ -277,9 +268,8 @@ class CollisionLeaves:
                 + "    if (collision) return true;\n    }\n"
                 for i in a
             )
-            cost = SELF_TEST_COST * len(a) * len(b)
             # Recomputing poses inside the leaf keeps them out of the caller.
-            self.define(name, [*a, *b], "", tests, cost, set(self.cached_inputs))
+            self.define(name, [*a, *b], "", tests, set(self.cached_inputs))
         return self.call(name, [], body)
 
     def center(self, sphere: int) -> str:
@@ -301,7 +291,6 @@ class CollisionLeaves:
         spheres: Sequence[int],
         parameter: str,
         tests: str,
-        test_cost: int,
         poses: set[NodeId],
     ) -> None:
         """Define a leaf of the given pose values and joint inputs."""
@@ -310,10 +299,8 @@ class CollisionLeaves:
         inputs: list[NodeId] = []
         lines: list[str] = []
         visited: set[NodeId] = set()
-        cost = test_cost
 
         def emit(index: NodeId) -> None:
-            nonlocal cost
             if index in visited:
                 return
             visited.add(index)
@@ -324,7 +311,6 @@ class CollisionLeaves:
             for dependency in dependencies(node):
                 emit(dependency)
             lines.append(f"    const float v{index} = {node_expression(dag, index, 'q')};\n")
-            cost += not isinstance(node, Constant)
 
         for sphere in spheres:
             for node in self.geometry.centers[sphere]:
@@ -332,10 +318,9 @@ class CollisionLeaves:
 
         parameters = [parameter] if parameter else []
         parameters.extend(f"float v{node}" for node in inputs)
-        qualifier = "__noinline__" if cost > INLINE_COST_LIMIT else "__forceinline__"
         self.parameters[name] = inputs
         self.definitions.append(
-            f"\n__device__ {qualifier} bool {name}({', '.join(parameters)}) {{\n"
+            f"\n__device__ __noinline__ bool {name}({', '.join(parameters)}) {{\n"
             "    bool collision = false;\n"
             f"{''.join(lines)}{tests}"
             "    return collision;\n}\n"
