@@ -53,6 +53,7 @@ struct ShortcutState {
   enum Metric : uint32_t { LeftEdge, DirectEdge, RightEdge, CollisionSteps };
   uint32_t segments;
   double edge_lengths[3];
+  double joint_delta[rrt_dimension];
   ShortcutPoint a;
   ShortcutPoint b;
 
@@ -179,6 +180,8 @@ struct ShortcutState {
         delta = to - qb;
       else
         delta = qb - qa;
+      if (metric == DirectEdge && joint < rrt_dimension)
+        joint_delta[joint] = delta;
       if (count_steps && joint < rrt_dimension)
         delta = fabs(delta) / double(space.resolution[joint]);
 
@@ -218,8 +221,7 @@ struct ShortcutState {
               sample == 0 ? a.q[d]
               : sample == segments
                   ? b.q[d]
-                  : Scalar(double(a.q[d]) +
-                           ratio * (double(b.q[d]) - double(a.q[d])));
+                  : Scalar(double(a.q[d]) + ratio * joint_delta[d]);
         }
         // The input path already validates spheres unaffected by the controls.
         hit = tenkai_collision_moving<true>(full, scene, environment_id, mask);
