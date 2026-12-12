@@ -56,6 +56,8 @@ extern "C" int test_shortcut(void* handle,
   });
 }
 
+constexpr size_t metric_count = 4 + model::rrt_dimension;
+
 __global__ void shortcut_metrics_kernel(const Scalar* points,
                                        const Scalar* resolution,
                                        model::RrtNorm norm,
@@ -78,8 +80,11 @@ __global__ void shortcut_metrics_kernel(const Scalar* points,
   }
   __syncwarp();
   state.measure_candidate(path, space);
-  if (lane < 3) output[4 * id + lane] = state.edge_lengths[lane];
-  if (lane == 3) output[4 * id + 3] = state.segments;
+  output += metric_count * id;
+  if (lane < 3) output[lane] = state.edge_lengths[lane];
+  if (lane == 3) output[3] = state.segments;
+  for (uint32_t d = lane; d < model::rrt_dimension; d += 32)
+    output[4 + d] = state.joint_delta[d];
 }
 
 extern "C" int test_shortcut_metrics(uint32_t count,
@@ -91,12 +96,12 @@ extern "C" int test_shortcut_metrics(uint32_t count,
     const size_t coordinates = size_t(count) * model::rrt_dimension;
     model::DeviceBuffer<Scalar> device_points(4 * coordinates);
     model::DeviceBuffer<Scalar> device_resolution(coordinates);
-    model::DeviceBuffer<double> device_output(4 * count);
+    model::DeviceBuffer<double> device_output(metric_count * count);
     device_points.upload(points, 4 * coordinates);
     device_resolution.upload(resolution, coordinates);
     shortcut_metrics_kernel<<<count, 32>>>(device_points.data(), device_resolution.data(),
                                           model::RrtNorm(norm), device_output.data());
     model::cuda_check(cudaGetLastError(), "test shortcut metrics");
-    device_output.download(output, 4 * count);
+    device_output.download(output, metric_count * count);
   });
 }

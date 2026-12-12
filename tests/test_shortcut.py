@@ -130,7 +130,7 @@ def test_candidate_lengths_and_collision_grid(metrics_build: RRTBuild, norm: str
     random = np.random.default_rng(42)
     points = (random.integers(-16, 17, size=(128, 4, dimension)) / 16).astype(np.float32)
     resolution = np.exp2(random.integers(-6, 0, size=(128, dimension))).astype(np.float32)
-    output = np.empty((len(points), 4), dtype=np.float64)
+    output = np.empty((len(points), 4 + dimension), dtype=np.float64)
     candidate = points.astype(np.float64)
     candidate[:, 1] = candidate[:, 0] + 0.25 * (candidate[:, 1] - candidate[:, 0])
     candidate[:, 2] += 0.75 * (candidate[:, 3] - candidate[:, 2])
@@ -138,7 +138,7 @@ def test_candidate_lengths_and_collision_grid(metrics_build: RRTBuild, norm: str
     lengths = np.sqrt(np.sum(differences * differences, axis=2))
     scaled = np.abs(differences[:, 1]) / resolution
     distance = np.sqrt(np.sum(scaled * scaled, axis=1)) if norm == "l2" else scaled.max(axis=1)
-    expected = np.column_stack([lengths, np.maximum(1, np.ceil(distance))])
+    expected = np.column_stack([lengths, np.maximum(1, np.ceil(distance)), differences[:, 1]])
     with metrics_build.planner([]) as planner:
         operation = planner.library.test_shortcut_metrics
         operation.argtypes = [
