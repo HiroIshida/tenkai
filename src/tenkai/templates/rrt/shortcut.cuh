@@ -67,6 +67,7 @@ struct ShortcutState {
                               Scene scene,
                               const tenkai::ShortcutConfig& config) {
     vertex_count = warp_broadcast(vertex_count);
+    environment_id = warp_broadcast(environment_id);
     const uint32_t max_steps =
         config.max_steps == UINT32_MAX ? vertex_count : config.max_steps;
     const uint32_t max_empty_steps = config.max_empty_steps == UINT32_MAX
@@ -201,23 +202,32 @@ struct ShortcutState {
                            Scene scene,
                            uint32_t environment_id) const {
     const uint32_t lane = threadIdx.x % 32;
-    bool collision = false;
-    for (uint64_t sample = lane; sample <= segments; sample += 32) {
-      Scalar q[rrt_dimension];
-      const double ratio = double(sample) / double(segments);
-      for (uint32_t d = 0; d < rrt_dimension; ++d) {
-        q[d] = sample == 0 ? a.q[d]
-               : sample == segments
-                   ? b.q[d]
-                   : Scalar(double(a.q[d]) +
-                            ratio * (double(b.q[d]) - double(a.q[d])));
+    const uint64_t waves = (uint64_t(segments) + 32) / 32;
+    for (uint64_t wave = 0; wave < waves; ++wave) {
+      const uint64_t sample = wave * 32 + lane;
+      const unsigned mask = __ballot_sync(0xffffffffu, sample <= segments);
+      bool hit = false;
+      if (sample <= segments) {
+        const uint32_t controls[rrt_dimension] = {TPL_CONTROLS};
+        Scalar full[rrt_fk_dof];
+        for (uint32_t d = 0; d < rrt_fk_dof; ++d)
+          full[d] = space.reference[d];
+        const double ratio = double(sample) / double(segments);
+        for (uint32_t d = 0; d < rrt_dimension; ++d) {
+          full[controls[d]] =
+              sample == 0 ? a.q[d]
+              : sample == segments
+                  ? b.q[d]
+                  : Scalar(double(a.q[d]) +
+                           ratio * (double(b.q[d]) - double(a.q[d])));
+        }
+        // The input path already validates spheres unaffected by the controls.
+        hit = tenkai_collision_moving<true>(full, scene, environment_id, mask);
       }
-      if (rrt_collision(q, space, scene, environment_id)) {
-        collision = true;
-        break;
-      }
+      if (__any_sync(0xffffffffu, hit))
+        return true;
     }
-    return __any_sync(0xffffffffu, collision);
+    return false;
   }
 
   __device__ uint32_t splice(Scalar* __restrict__ path,
