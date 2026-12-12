@@ -41,6 +41,15 @@ __device__ __forceinline__ uint32_t warp_broadcast(uint32_t value) {
 #endif
 }
 
+enum class RrtPreparation : unsigned char { Search, InvalidStart, InvalidGoal };
+
+__device__ inline uint32_t next_problem_id(uint32_t* next_problem) {
+  uint32_t id = 0;
+  if (threadIdx.x % 32 == 0)
+    id = atomicAdd(next_problem, 1);
+  return warp_broadcast(id);
+}
+
 struct RrtNearestCache {
   uint32_t node;
   uint32_t scanned;
@@ -100,16 +109,47 @@ __device__ inline bool rrt_collision(const Scalar* q,
                      : tenkai_collision_one(full, scene, environment_id);
 }
 
+template <unsigned Types>
+__device__ __forceinline__ bool rrt_sample_collision(const Scalar* from,
+                                                     const Scalar* to,
+                                                     uint32_t step,
+                                                     uint32_t steps,
+                                                     const RrtProblem& problem,
+                                                     const RrtSpace& space,
+                                                     Scene scene,
+                                                     unsigned mask) {
+  const Scalar ratio = Scalar(step) / Scalar(steps);
+  const uint32_t controls[rrt_dimension] = {TPL_CONTROLS};
+  Scalar full[rrt_fk_dof];
+  for (uint32_t d = 0; d < rrt_fk_dof; ++d) {
+    full[d] = space.reference[d];
+  }
+  for (uint32_t d = 0; d < rrt_dimension; ++d) {
+    Scalar q;
+    if (step == steps) {
+      q = to[d];
+    } else if (step == 0) {
+      q = from[d];
+    } else {
+      q = from[d] + ratio * (to[d] - from[d]);
+    }
+    full[controls[d]] = q;
+  }
+
+  return tenkai_collision_moving<true, Types>(full, scene,
+                                              problem.environment_id, mask);
+}
+
 template <typename Real>
 __device__ inline Real rrt_segments(const Scalar* a,
-                                   const Scalar* b,
-                                   const RrtSpace& space) {
+                                    const Scalar* b,
+                                    const RrtSpace& space) {
   Real norm = 0;
   for (uint32_t d = 0; d < rrt_dimension; ++d) {
     const Real scaled =
         fabs(Real(b[d]) - Real(a[d])) / Real(space.resolution[d]);
-    norm = space.norm == RrtNorm::L2 ? norm + scaled * scaled
-                                     : fmax(norm, scaled);
+    norm =
+        space.norm == RrtNorm::L2 ? norm + scaled * scaled : fmax(norm, scaled);
   }
   if (space.norm == RrtNorm::L2) {
     norm = sqrt(norm);
@@ -263,6 +303,38 @@ __device__ inline uint32_t rrt_append(const Scalar* q,
   parents[node] = parent;
 
   return node;
+}
+
+__device__ inline bool rrt_initialize(const RrtProblem& problem,
+                                      RrtPreparation initial,
+                                      Scalar* nodes,
+                                      uint32_t* parents,
+                                      RrtTree* trees,
+                                      tenkai::RrtResult& result) {
+  if (initial != RrtPreparation::Search) {
+    result = {initial == RrtPreparation::InvalidStart
+                  ? tenkai::PlanStatus::InvalidStart
+                  : tenkai::PlanStatus::InvalidGoal,
+              0, 0, 0};
+    return false;
+  }
+
+  if (threadIdx.x % 32 == 0) {
+    for (uint32_t d = 0; d < rrt_dimension; ++d) {
+      nodes[d] = problem.start[d];
+      nodes[rrt_dimension + d] = problem.goal[d];
+    }
+    parents[0] = 0;
+    parents[1] = 1;
+    trees[0] = RrtTree::Start;
+    trees[1] = RrtTree::Goal;
+  }
+  bool equal = true;
+  for (uint32_t d = 0; d < rrt_dimension; ++d)
+    equal &= problem.start[d] == problem.goal[d];
+  result = equal ? tenkai::RrtResult{tenkai::PlanStatus::Success, 2, 0, 1}
+                 : tenkai::RrtResult{tenkai::PlanStatus::RoundLimit, 2, 0, 0};
+  return !equal;
 }
 
 __device__ inline void rrt_start_path(uint32_t node,

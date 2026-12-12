@@ -146,13 +146,14 @@ extern "C" void rrt_destroy(void* handle) {
   delete static_cast<Context*>(handle);
 }
 
-extern "C" int rrt_solve(void* handle,
-                         const double* starts,
-                         const double* goals,
-                         const uint32_t* environment_ids,
-                         const uint64_t* seeds,
-                         tenkai::RrtResult* output,
-                         const tenkai::ShortcutConfig* shortcut) {
+static int solve(void* handle,
+                 const double* starts,
+                 const double* goals,
+                 const uint32_t* environment_ids,
+                 const uint64_t* seeds,
+                 tenkai::RrtResult* output,
+                 const tenkai::ShortcutConfig* shortcut,
+                 model::ErtExperience experience) {
   return boundary([&] {
     auto& ctx = context(handle);
     if (!starts || !goals || !environment_ids || !seeds || !output) {
@@ -169,9 +170,36 @@ extern "C" int rrt_solve(void* handle,
       }
     }
 
-    const auto results = ctx.planner->solve(problems, shortcut);
+    const auto results = ctx.planner->solve(problems, shortcut, experience);
     std::copy(results.begin(), results.end(), output);
   });
+}
+
+extern "C" int rrt_solve(void* handle,
+                         const double* starts,
+                         const double* goals,
+                         const uint32_t* environment_ids,
+                         const uint64_t* seeds,
+                         tenkai::RrtResult* output,
+                         const tenkai::ShortcutConfig* shortcut) {
+  return solve(handle, starts, goals, environment_ids, seeds, output, shortcut,
+               {});
+}
+
+extern "C" int ertc_solve(void* handle,
+                          const double* starts,
+                          const double* goals,
+                          const uint32_t* environment_ids,
+                          const uint64_t* seeds,
+                          tenkai::RrtResult* output,
+                          const tenkai::ShortcutConfig* shortcut,
+                          const Scalar* points,
+                          uint32_t last,
+                          uint32_t min_inc,
+                          uint32_t max_inc,
+                          double eps) {
+  return solve(handle, starts, goals, environment_ids, seeds, output, shortcut,
+               {points, last, min_inc, max_inc, eps});
 }
 
 extern "C" int rrt_path(void* handle,

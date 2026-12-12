@@ -10,8 +10,6 @@
 #include "types.hpp"
 
 namespace tenkai_f32 {
-enum class RrtPreparation : unsigned char { Search, InvalidStart, InvalidGoal };
-
 template <bool Shortcut>
 __host__ __device__ constexpr int rrtc_min_blocks() {
 #ifdef __HIPCC__
@@ -51,30 +49,12 @@ __device__ __forceinline__ void rrtc_check_edge(RrtCandidate& candidate,
 
     if (sample < checks) {
       const uint32_t step = uint32_t(sample) + (reverse ? 0 : 1);
-      const Scalar ratio = Scalar(step) / Scalar(candidate.steps);
       const Scalar* parent = nodes + size_t(candidate.parent) * rrt_dimension;
       const Scalar* from = reverse ? candidate.q : parent;
       const Scalar* to = reverse ? parent : candidate.q;
 
-      const uint32_t controls[rrt_dimension] = {TPL_CONTROLS};
-      Scalar full[rrt_fk_dof];
-      for (uint32_t d = 0; d < rrt_fk_dof; ++d) {
-        full[d] = space.reference[d];
-      }
-      for (uint32_t d = 0; d < rrt_dimension; ++d) {
-        Scalar q;
-        if (step == candidate.steps) {
-          q = to[d];
-        } else if (step == 0) {
-          q = from[d];
-        } else {
-          q = from[d] + ratio * (to[d] - from[d]);
-        }
-        full[controls[d]] = q;
-      }
-
-      hit = tenkai_collision_moving<true, Types>(full, scene,
-                                                 problem.environment_id, mask);
+      hit = rrt_sample_collision<Types>(from, to, step, candidate.steps,
+                                        problem, space, scene, mask);
     }
 
     if (__any_sync(0xffffffffu, hit)) {
@@ -130,38 +110,13 @@ __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
   if (lane == 0) {
     round = 0;
     connecting = false;
-    result = {tenkai::PlanStatus::RoundLimit, 0, 0, 0};
-    finished = false;
-
-    rrt_append(problem.start, 0, nodes, parents, result);
-    rrt_append(problem.goal, 1, nodes, parents, result);
-    trees[0] = RrtTree::Start;
-    trees[1] = RrtTree::Goal;
+    finished = !rrt_initialize(problem, preparation[id], nodes, parents, trees,
+                               result);
+    if (result.path_length)
+      path[0] = 0;
     start_nodes = 1;
     // The first balance check switches to the start tree.
     state.active = RrtTree::Goal;
-
-    const RrtPreparation initial = preparation[id];
-    if (initial == RrtPreparation::InvalidStart ||
-        initial == RrtPreparation::InvalidGoal) {
-      result.status = initial == RrtPreparation::InvalidStart
-                          ? tenkai::PlanStatus::InvalidStart
-                          : tenkai::PlanStatus::InvalidGoal;
-      result.node_count = 0;
-      finished = true;
-    } else {
-      bool equal = true;
-      for (uint32_t d = 0; d < rrt_dimension; ++d) {
-        equal &= problem.start[d] == problem.goal[d];
-      }
-
-      if (equal) {
-        result.status = tenkai::PlanStatus::Success;
-        result.path_length = 1;
-        path[0] = 0;
-        finished = true;
-      }
-    }
   }
   __syncwarp();
 
@@ -356,11 +311,7 @@ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks<false>()) void tenkai_rrtc(
 
   // A finished plan must not strand its warp behind another plan in the block.
   for (;;) {
-    uint32_t id = 0;
-    if (threadIdx.x % 32 == 0) {
-      id = atomicAdd(next_problem, 1);
-    }
-    id = warp_broadcast(id);
+    const uint32_t id = next_problem_id(next_problem);
     if (id >= problem_count) {
       return;
     }
