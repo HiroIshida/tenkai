@@ -56,15 +56,20 @@ struct RrtCandidate {
   RrtNearestCache nearest;
 };
 
-__device__ inline uint64_t rrt_random(uint64_t& state) {
-  uint64_t z = (state += UINT64_C(0x9e3779b97f4a7c15));
+__device__ inline void advance_rng(uint64_t& state, uint64_t draws = 1) {
+  state += draws * UINT64_C(0x9e3779b97f4a7c15);
+}
+
+__device__ inline uint64_t splitmix64(uint64_t& state) {
+  advance_rng(state);
+  uint64_t z = state;
   z = (z ^ (z >> 30)) * UINT64_C(0xbf58476d1ce4e5b9);
   z = (z ^ (z >> 27)) * UINT64_C(0x94d049bb133111eb);
   return z ^ (z >> 31);
 }
 
-__device__ inline double rrt_uniform(uint64_t& state) {
-  return double(rrt_random(state) >> 11) * (1.0 / 9007199254740992.0);
+__device__ inline double uniform01(uint64_t& state) {
+  return double(splitmix64(state) >> 11) * (1.0 / 9007199254740992.0);
 }
 
 __device__ inline bool rrt_in_bounds(const Scalar* q, const RrtSpace& space) {

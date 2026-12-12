@@ -12,7 +12,8 @@ import pytest
 from test_rrt import binding as binding
 from test_rrt import compiled as compiled
 
-from tenkai import Planner, RRTBuild, RRTConfig, ShortcutConfig, sdf
+from tenkai import Options, Planner, RRTBuild, RRTConfig, ShortcutConfig, build_rrt, sdf
+from tenkai.build import Backend
 from tenkai.layout import SHORTCUT_CONFIG
 from tenkai.shortcut import native_shortcut
 
@@ -20,6 +21,42 @@ from tenkai.shortcut import native_shortcut
 @pytest.fixture(scope="module")
 def kernel_build(compiled: RRTBuild, tmp_path_factory: pytest.TempPathFactory) -> RRTBuild:
     library = tmp_path_factory.mktemp("shortcut kernel") / "kernel.so"
+    return compile_kernel_fixture(compiled, library)
+
+
+@pytest.fixture(scope="module", params=[2, 8, 9, 17])
+def metrics_build(
+    request: pytest.FixtureRequest,
+    kernel_build: RRTBuild,
+    tmp_path_factory: pytest.TempPathFactory,
+    gpu_backend: Backend,
+    gpu_arch: str,
+) -> RRTBuild:
+    dimension = int(request.param)
+    if dimension == 2:
+        return kernel_build
+    directory = tmp_path_factory.mktemp(f"shortcut {dimension} joints")
+    links = "".join(f'<link name="link{i}"/>' for i in range(dimension + 1))
+    joints = "".join(
+        f'<joint name="joint{i}" type="prismatic"><parent link="link{i}"/>'
+        f'<child link="link{i + 1}"/><axis xyz="1 0 0"/>'
+        '<limit lower="-1" upper="1"/></joint>'
+        for i in range(dimension)
+    )
+    urdf = directory / "robot.urdf"
+    urdf.write_text(f'<robot name="chain">{links}{joints}</robot>')
+    spheres = directory / "spheres.yaml"
+    spheres.write_text(
+        "control_joint_names: [" + ", ".join(f"joint{i}" for i in range(dimension)) + "]\n"
+        f"collision_spheres:\n  link{dimension}:\n    spheres: [[0, 0, 0, 0.05]]\n"
+    )
+    compiled = build_rrt(
+        urdf, spheres, directory, options=Options(ground=False), backend=gpu_backend, arch=gpu_arch
+    )
+    return compile_kernel_fixture(compiled, directory / "kernel.so")
+
+
+def compile_kernel_fixture(compiled: RRTBuild, library: Path) -> RRTBuild:
     command = compiled.toolchain["compile_command"].copy()
     command[1:1] = ["-I", str(compiled.library.parent)]
     source = compiled.library.parent / "rrt/bindings.cu"
@@ -86,6 +123,36 @@ def path_length(path: npt.NDArray[np.float64]) -> float:
     return float(np.linalg.norm(np.diff(path, axis=0), axis=1).sum())
 
 
+@pytest.mark.gpu
+@pytest.mark.parametrize("norm", ["l2", "linf"])
+def test_candidate_lengths_and_collision_grid(metrics_build: RRTBuild, norm: str) -> None:
+    dimension = len(metrics_build.model["control_joints"])
+    random = np.random.default_rng(42)
+    points = (random.integers(-16, 17, size=(128, 4, dimension)) / 16).astype(np.float32)
+    resolution = np.exp2(random.integers(-6, 0, size=(128, dimension))).astype(np.float32)
+    output = np.empty((len(points), 4), dtype=np.float64)
+    candidate = points.astype(np.float64)
+    candidate[:, 1] = candidate[:, 0] + 0.25 * (candidate[:, 1] - candidate[:, 0])
+    candidate[:, 2] += 0.75 * (candidate[:, 3] - candidate[:, 2])
+    differences = np.diff(candidate, axis=1)
+    lengths = np.sqrt(np.sum(differences * differences, axis=2))
+    scaled = np.abs(differences[:, 1]) / resolution
+    distance = np.sqrt(np.sum(scaled * scaled, axis=1)) if norm == "l2" else scaled.max(axis=1)
+    expected = np.column_stack([lengths, np.maximum(1, np.ceil(distance))])
+    with metrics_build.planner([]) as planner:
+        operation = planner.library.test_shortcut_metrics
+        operation.argtypes = [
+            ct.c_uint32,
+            np.ctypeslib.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS"),
+            np.ctypeslib.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS"),
+            ct.c_uint32,
+            np.ctypeslib.ndpointer(dtype=np.float64, flags="C_CONTIGUOUS"),
+        ]
+        operation.restype = ct.c_int
+        planner.check(operation(len(points), points, resolution, int(norm == "linf"), output))
+    np.testing.assert_array_equal(output, expected)
+
+
 @pytest.mark.parametrize(
     "make_config",
     [
@@ -109,21 +176,56 @@ def test_invalid_shortcut_config_at_construction(make_config: Callable[[], Short
 @pytest.mark.gpu
 @pytest.mark.parametrize("range_ratio", [0.33, 1.0])
 def test_samples_follow_arc_length_and_can_add_a_vertex(
-    kernel_build: RRTBuild, range_ratio: float
+    metrics_build: RRTBuild, range_ratio: float
 ) -> None:
-    path = np.array([[-1, 0], [0, 0], [0, 0.5]])
+    dimension = len(metrics_build.model["control_joints"])
+    path = np.zeros((3, dimension))
+    path[0, 0] = -1
+    path[-1, -1] = 0.5
     # SplitMix64 seed 4: the path's unequal edge lengths distinguish arc-length
     # sampling from uniform edge/vertex sampling.
     first = 1.5 * 0.43145581774497377
     lower = max(0, first - range_ratio * 1.5)
     upper = min(1.5, first + range_ratio * 1.5)
     second = lower + (upper - lower) * 0.8924068459997183
-    expected = np.array([path[0], [first - 1, 0], [0, second - 1], path[-1]])
+    expected = np.zeros((4, dimension))
+    expected[[0, -1]] = path[[0, -1]]
+    expected[1, 0] = first - 1
+    expected[2, -1] = second - 1
     config = ShortcutConfig(max_steps=1, range_ratio=range_ratio, snap_to_vertex=0)
-    with kernel_build.planner([]) as planner:
+    with metrics_build.planner([]) as planner:
         result = run_shortcut(planner, [path], [0], [4], config=config)[0]
     np.testing.assert_allclose(result, expected, rtol=0, atol=5e-8)
     assert path_length(result) < path_length(path)
+
+
+@pytest.mark.gpu
+@pytest.mark.parametrize("dense", [False, True], ids=["insert", "remove"])
+def test_shortcuts_preserve_long_tails(kernel_build: RRTBuild, dense: bool) -> None:
+    if dense:
+        path = np.concatenate(
+            [
+                np.column_stack([np.linspace(-1, 0, 65), np.zeros(65)]),
+                np.column_stack([np.zeros(64), np.linspace(0, 1, 65)[1:]]),
+            ]
+        )
+        prefix, suffix = 56, 89
+    else:
+        path = np.concatenate(
+            [np.array([[-1, 0], [0, 0]]), np.column_stack([np.zeros(65), np.linspace(0.7, 1, 65)])]
+        )
+        prefix, suffix = 1, 2
+
+    first = 2 * 0.43145581774497377
+    second = first - 0.66 + 1.32 * 0.8924068459997183
+    expected = np.concatenate(
+        [path[:prefix], [[first - 1, 0], [0, second - 1]], path[suffix:]]
+    ).astype(np.float32)
+    with kernel_build.planner([]) as planner:
+        result = run_shortcut(
+            planner, [path], [0], [4], config=ShortcutConfig(max_steps=1, snap_to_vertex=0)
+        )[0]
+    np.testing.assert_array_equal(result, expected)
 
 
 @pytest.mark.gpu

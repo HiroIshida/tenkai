@@ -17,208 +17,278 @@ struct ShortcutPoint {
   Scalar q[rrt_dimension];
   uint32_t left;
   uint32_t right;
+  double ratio;
+
+  __device__ void locate(const double* cumulative,
+                         uint32_t vertex_count,
+                         double position,
+                         double snap_distance) {
+    uint32_t begin = 0;
+    uint32_t end = vertex_count;
+    while (begin < end) {
+      const uint32_t middle = begin + (end - begin) / 2;
+      if (cumulative[middle] <= position) {
+        begin = middle + 1;
+      } else {
+        end = middle;
+      }
+    }
+
+    left = begin ? begin - 1 : 0;
+    right = left + (left + 1 < vertex_count);
+    const double before = position - cumulative[left];
+    const double after = cumulative[right] - position;
+    ratio = 0;
+    if (before == 0 || (before <= after && before < snap_distance)) {
+      right = left;
+    } else if (after == 0 || after < snap_distance) {
+      left = right;
+    } else {
+      ratio = before / (cumulative[right] - cumulative[left]);
+    }
+  }
 };
 
-// Values lane 0 decides and every lane of the warp reads.
 struct ShortcutState {
-  uint32_t length;
-  uint32_t empty_steps;
+  enum Metric : uint32_t { LeftEdge, DirectEdge, RightEdge, CollisionSteps };
   uint32_t segments;
-  bool candidate;
+  double edge_lengths[3];
   ShortcutPoint a;
   ShortcutPoint b;
-};
 
-__device__ inline double shortcut_distance(const Scalar* a, const Scalar* b) {
-  double squared = 0;
-  for (uint32_t d = 0; d < rrt_dimension; ++d) {
-    const double delta = double(b[d]) - double(a[d]);
-    squared += delta * delta;
-  }
-  return sqrt(squared);
-}
+  // Each trial needs the updated arc lengths. Both buffers must have room
+  // for up to one extra vertex per trial.
+  __device__ uint32_t shorten(Scalar* __restrict__ path,
+                              double* __restrict__ cumulative,
+                              uint32_t vertex_count,
+                              uint32_t environment_id,
+                              uint64_t rng,
+                              const RrtSpace& space,
+                              Scene scene,
+                              const tenkai::ShortcutConfig& config) {
+    vertex_count = warp_broadcast(vertex_count);
+    const uint32_t max_steps =
+        config.max_steps == UINT32_MAX ? vertex_count : config.max_steps;
+    const uint32_t max_empty_steps = config.max_empty_steps == UINT32_MAX
+                                         ? vertex_count
+                                         : config.max_empty_steps;
+    uint32_t empty_steps = 0;
 
-__device__ inline void shortcut_distances(const Scalar* path,
-                                          uint32_t length,
-                                          double* distances) {
-  distances[0] = 0;
-  for (uint32_t i = 1; i < length; ++i) {
-    distances[i] = distances[i - 1] +
-                   shortcut_distance(path + size_t(i - 1) * rrt_dimension,
-                                     path + size_t(i) * rrt_dimension);
-  }
-}
+    // Lanes 0 and 1 take alternating draws from the same per-path stream.
+    const uint32_t lane = threadIdx.x % 32;
+    if (lane == 1)
+      advance_rng(rng);
 
-__device__ inline ShortcutPoint shortcut_point(const Scalar* path,
-                                               const double* distances,
-                                               uint32_t length,
-                                               double position,
-                                               double snap_distance) {
-  uint32_t begin = 0;
-  uint32_t end = length;
-  while (begin < end) {
-    const uint32_t middle = begin + (end - begin) / 2;
-    if (distances[middle] <= position) {
-      begin = middle + 1;
-    } else {
-      end = middle;
-    }
-  }
-
-  ShortcutPoint point;
-  point.left = begin ? begin - 1 : 0;
-  point.right = point.left + (point.left + 1 < length);
-  const double before = position - distances[point.left];
-  const double after = distances[point.right] - position;
-  if (before == 0 || (before <= after && before < snap_distance)) {
-    point.right = point.left;
-  } else if (after == 0 || after < snap_distance) {
-    point.left = point.right;
-  }
-
-  const Scalar* a = path + size_t(point.left) * rrt_dimension;
-  const Scalar* b = path + size_t(point.right) * rrt_dimension;
-  const double ratio =
-      point.left == point.right
-          ? 0
-          : (position - distances[point.left]) /
-                (distances[point.right] - distances[point.left]);
-  for (uint32_t d = 0; d < rrt_dimension; ++d) {
-    point.q[d] = Scalar(double(a[d]) + ratio * (double(b[d]) - double(a[d])));
-  }
-  return point;
-}
-
-__device__ inline uint32_t shortcut_splice(Scalar* path,
-                                           uint32_t length,
-                                           const ShortcutPoint& a,
-                                           const ShortcutPoint& b) {
-  const uint32_t insert_a = a.left != a.right;
-  const uint32_t insert_b = b.left != b.right;
-  const uint32_t destination = a.left + 1 + insert_a + insert_b;
-  const size_t tail_size = size_t(length - b.right) * rrt_dimension;
-  Scalar* tail = path + size_t(b.right) * rrt_dimension;
-  Scalar* output = path + size_t(destination) * rrt_dimension;
-  // Adjacent-edge interior samples can add a vertex, so the tail may move
-  // right.
-  if (destination > b.right) {
-    for (size_t i = tail_size; i > 0; --i) {
-      output[i - 1] = tail[i - 1];
-    }
-  } else {
-    for (size_t i = 0; i < tail_size; ++i) {
-      output[i] = tail[i];
-    }
-  }
-  for (uint32_t d = 0; d < rrt_dimension; ++d) {
-    if (insert_a) {
-      path[size_t(a.left + 1) * rrt_dimension + d] = a.q[d];
-    }
-    if (insert_b) {
-      path[size_t(a.left + 1 + insert_a) * rrt_dimension + d] = b.q[d];
-    }
-  }
-  return destination + length - b.right;
-}
-
-// One warp shortens one path in place and returns its new length. Collision
-// samples run in parallel; accepted edits are serialized because the next trial
-// must sample the updated arc lengths. path and cumulative need
-// length + max_steps entries.
-__device__ inline uint32_t shortcut_path(Scalar* path,
-                                         double* cumulative,
-                                         uint32_t initial_length,
-                                         uint32_t environment_id,
-                                         uint64_t seed,
-                                         const RrtSpace& space,
-                                         Scene scene,
-                                         const tenkai::ShortcutConfig& config,
-                                         ShortcutState& state) {
-  const uint32_t lane = threadIdx.x % 32;
-  const uint32_t max_steps =
-      config.max_steps == UINT32_MAX ? initial_length : config.max_steps;
-  const uint32_t max_empty = config.max_empty_steps == UINT32_MAX
-                                 ? initial_length
-                                 : config.max_empty_steps;
-  uint32_t& length = state.length;
-  ShortcutPoint& a = state.a;
-  ShortcutPoint& b = state.b;
-
-  uint64_t random = seed;
-  if (lane == 0) {
-    length = initial_length;
-    state.empty_steps = 0;
-    if (length) {
-      shortcut_distances(path, length, cumulative);
-    }
-  }
-  __syncwarp();
-
-  for (uint32_t step = 0; step < max_steps && state.empty_steps < max_empty;
-       ++step) {
-    if (length < 3 || cumulative[length - 1] == 0) {
-      break;
-    }
-
-    if (lane == 0) {
-      const double total = cumulative[length - 1];
-      const double s0 = rrt_uniform(random) * total;
-      const double lower = fmax(0.0, s0 - config.range_ratio * total);
-      const double upper = fmin(total, s0 + config.range_ratio * total);
-      const double s1 = lower + rrt_uniform(random) * (upper - lower);
-      a = shortcut_point(path, cumulative, length, fmin(s0, s1),
-                         config.snap_to_vertex * total);
-      b = shortcut_point(path, cumulative, length, fmax(s0, s1),
-                         config.snap_to_vertex * total);
-
-      state.candidate = a.left + 1 < b.right;
-      if (state.candidate) {
-        const double replacement =
-            shortcut_distance(path + size_t(a.left) * rrt_dimension, a.q) +
-            shortcut_distance(a.q, b.q) +
-            shortcut_distance(b.q, path + size_t(b.right) * rrt_dimension);
-        state.candidate =
-            replacement <= cumulative[b.right] - cumulative[a.left];
-      }
-      if (state.candidate) {
-        state.segments =
-            static_cast<uint32_t>(rrt_segments<double>(a.q, b.q, space));
-      }
-    }
+    if (lane == 0 && vertex_count)
+      cumulative[0] = 0;
     __syncwarp();
+    update_cumulative_distances(path, 1, vertex_count, cumulative);
 
-    bool collision = false;
-    if (state.candidate) {
-      const uint32_t segments = state.segments;
-      for (uint64_t sample = lane; sample <= segments; sample += 32) {
-        Scalar q[rrt_dimension];
-        const double ratio = double(sample) / double(segments);
-        for (uint32_t d = 0; d < rrt_dimension; ++d) {
-          q[d] = sample == 0 ? a.q[d]
-                 : sample == segments
-                     ? b.q[d]
-                     : Scalar(double(a.q[d]) +
-                              ratio * (double(b.q[d]) - double(a.q[d])));
-        }
-        if (rrt_collision(q, space, scene, environment_id)) {
-          collision = true;
-          break;
-        }
-      }
-    }
-    const bool blocked = __any_sync(0xffffffffu, collision);
-    if (lane == 0) {
-      if (state.candidate && !blocked) {
-        length = shortcut_splice(path, length, a, b);
-        shortcut_distances(path, length, cumulative);
-        state.empty_steps = 0;
+    for (uint32_t step = 0; step < max_steps && empty_steps < max_empty_steps;
+         ++step) {
+      if (vertex_count < 3 || cumulative[vertex_count - 1] == 0)
+        break;
+
+      sample_endpoints(cumulative, vertex_count, config, rng);
+      if (prepare_candidate(path, cumulative, space) &&
+          !collides(space, scene, environment_id)) {
+        vertex_count = warp_broadcast(splice(path, vertex_count));
+        update_cumulative_distances(path, warp_broadcast(a.left) + 1,
+                                    vertex_count, cumulative);
+        empty_steps = 0;
       } else {
-        ++state.empty_steps;
+        ++empty_steps;
       }
+      __syncwarp();
+    }
+    return vertex_count;
+  }
+
+  __device__ void sample_endpoints(const double* cumulative,
+                                   uint32_t vertex_count,
+                                   const tenkai::ShortcutConfig& config,
+                                   uint64_t& rng) {
+    const uint32_t lane = threadIdx.x % 32;
+    const double uniform = uniform01(rng);
+    advance_rng(rng);
+    const double u = __shfl_sync(0xffffffffu, uniform, 0);
+    const double v = __shfl_sync(0xffffffffu, uniform, 1);
+    if (lane < 2) {
+      const double total = cumulative[vertex_count - 1];
+      const double first = u * total;
+      const double range = config.range_ratio * total;
+      const double lower = fmax(0.0, first - range);
+      const double upper = fmin(total, first + range);
+      const double second = lower + v * (upper - lower);
+      const double position =
+          lane == 0 ? fmin(first, second) : fmax(first, second);
+      ShortcutPoint& point = lane == 0 ? a : b;
+      point.locate(cumulative, vertex_count, position,
+                   config.snap_to_vertex * total);
     }
     __syncwarp();
   }
-  return length;
-}
+
+  __device__ bool prepare_candidate(const Scalar* path,
+                                    const double* cumulative,
+                                    const RrtSpace& space) {
+    if (!warp_broadcast(a.left + 1 < b.right))
+      return false;
+
+    measure_candidate(path, space);
+    bool accept = false;
+    if (threadIdx.x % 32 == 0) {
+      const double replacement = edge_lengths[LeftEdge] +
+                                 edge_lengths[DirectEdge] +
+                                 edge_lengths[RightEdge];
+      accept = replacement <= cumulative[b.right] - cumulative[a.left];
+    }
+    return warp_broadcast(accept);
+  }
+
+  __device__ void measure_candidate(const Scalar* __restrict__ path,
+                                    const RrtSpace& space) {
+    // The outer edge groups interpolate A and B once for all four groups.
+    constexpr uint32_t width = 8;
+    const auto metric = static_cast<Metric>((threadIdx.x % 32) / width);
+    const uint32_t lane = threadIdx.x % width;
+    const bool count_steps = metric == CollisionSteps;
+    const bool max_norm = count_steps && space.norm == RrtNorm::LInf;
+    double norm = 0;
+    for (uint32_t base = 0; base < rrt_dimension; base += width) {
+      const uint32_t joint = base + lane;
+      double from = 0;
+      double to = 0;
+      Scalar q = 0;
+      if (joint < rrt_dimension &&
+          (metric == LeftEdge || metric == RightEdge)) {
+        ShortcutPoint& point = metric == LeftEdge ? a : b;
+        from = path[size_t(point.left) * rrt_dimension + joint];
+        to = path[size_t(point.right) * rrt_dimension + joint];
+        q = Scalar(from + point.ratio * (to - from));
+        point.q[joint] = q;
+      }
+
+      const double qa = __shfl_sync(0xffffffffu, q, LeftEdge * width + lane);
+      const double qb = __shfl_sync(0xffffffffu, q, RightEdge * width + lane);
+      double delta;
+      if (metric == LeftEdge)
+        delta = qa - from;
+      else if (metric == RightEdge)
+        delta = to - qb;
+      else
+        delta = qb - qa;
+      if (count_steps && joint < rrt_dimension)
+        delta = fabs(delta) / double(space.resolution[joint]);
+
+      // A parallel reduction would change rounding and shortcut acceptance.
+      for (uint32_t d = 0; d < width && base + d < rrt_dimension; ++d) {
+        const double value = __shfl_sync(0xffffffffu, delta, d, width);
+        norm = max_norm ? fmax(norm, value) : norm + value * value;
+      }
+    }
+    if (lane == 0) {
+      const double distance = max_norm ? norm : sqrt(norm);
+      if (count_steps)
+        segments = static_cast<uint32_t>(fmax(1.0, ceil(distance)));
+      else
+        edge_lengths[metric] = distance;
+    }
+    __syncwarp();
+  }
+
+  __device__ bool collides(const RrtSpace& space,
+                           Scene scene,
+                           uint32_t environment_id) const {
+    const uint32_t lane = threadIdx.x % 32;
+    bool collision = false;
+    for (uint64_t sample = lane; sample <= segments; sample += 32) {
+      Scalar q[rrt_dimension];
+      const double ratio = double(sample) / double(segments);
+      for (uint32_t d = 0; d < rrt_dimension; ++d) {
+        q[d] = sample == 0 ? a.q[d]
+               : sample == segments
+                   ? b.q[d]
+                   : Scalar(double(a.q[d]) +
+                            ratio * (double(b.q[d]) - double(a.q[d])));
+      }
+      if (rrt_collision(q, space, scene, environment_id)) {
+        collision = true;
+        break;
+      }
+    }
+    return __any_sync(0xffffffffu, collision);
+  }
+
+  __device__ uint32_t splice(Scalar* __restrict__ path,
+                             uint32_t vertex_count) const {
+    const uint32_t lane = threadIdx.x % 32;
+    const uint32_t insert_a = a.left != a.right;
+    const uint32_t insert_b = b.left != b.right;
+    const uint32_t destination = a.left + 1 + insert_a + insert_b;
+    const size_t tail_size = size_t(vertex_count - b.right) * rrt_dimension;
+    const Scalar* tail = path + size_t(b.right) * rrt_dimension;
+    Scalar* output = path + size_t(destination) * rrt_dimension;
+    // Interior samples can insert a vertex, so the tail can move either way.
+    if (destination != b.right) {
+      for (size_t base = 0; base < tail_size; base += 32) {
+        const size_t index =
+            destination > b.right ? tail_size - 1 - base - lane : base + lane;
+        Scalar value = 0;
+        if (base + lane < tail_size)
+          value = tail[index];
+        // Overlapping destinations must not overwrite unread values.
+        __syncwarp();
+        if (base + lane < tail_size)
+          output[index] = value;
+        __syncwarp();
+      }
+    }
+    for (uint32_t d = lane; d < rrt_dimension; d += 32) {
+      if (insert_a)
+        path[size_t(a.left + 1) * rrt_dimension + d] = a.q[d];
+      if (insert_b)
+        path[size_t(a.left + 1 + insert_a) * rrt_dimension + d] = b.q[d];
+    }
+    __syncwarp();
+    return destination + vertex_count - b.right;
+  }
+
+  __device__ static void update_cumulative_distances(
+      const Scalar* __restrict__ path,
+      uint32_t first_vertex,
+      uint32_t vertex_count,
+      double* cumulative) {
+    const uint32_t lane = threadIdx.x % 32;
+    for (uint64_t base = first_vertex; base < vertex_count; base += 32) {
+      const uint64_t i = base + lane;
+      const uint64_t remaining = vertex_count - base;
+      const uint32_t count = uint32_t(remaining < 32 ? remaining : 32);
+      const double edge =
+          i < vertex_count ? edge_length(path + size_t(i - 1) * rrt_dimension,
+                                         path + size_t(i) * rrt_dimension)
+                           : 0;
+      double prefix = cumulative[base - 1];
+      // Keep the serial sum order so later samples use the same arc lengths.
+      for (uint32_t offset = 0; offset < count; ++offset) {
+        const double value = __shfl_sync(0xffffffffu, edge, offset);
+        if (lane >= offset)
+          prefix += value;
+      }
+      if (i < vertex_count)
+        cumulative[i] = prefix;
+      __syncwarp();
+    }
+  }
+
+  __device__ static double edge_length(const Scalar* a, const Scalar* b) {
+    double squared = 0;
+    for (uint32_t d = 0; d < rrt_dimension; ++d) {
+      const double delta = double(b[d]) - double(a[d]);
+      squared += delta * delta;
+    }
+    return sqrt(squared);
+  }
+};
 }  // namespace tenkai_f32
 #endif
