@@ -1,4 +1,4 @@
-"""Build and run robot-specific single-candidate GPU RRT-Connect planners."""
+"""Build and run robot-specific GPU RRT-Connect and ERT-Connect planners."""
 
 import ctypes as ct
 import math
@@ -63,6 +63,41 @@ class RRTConfig:
             raise ValueError("goal_bias must be finite and between 0 and 1")
 
 
+@dataclass(frozen=True)
+class ERTConfig:
+    """Sample a fraction of the experience between omega_min and omega_max.
+
+    The per-joint exploration radius is eps times the sampled fraction.
+    """
+
+    omega_min: float = 0.05
+    omega_max: float = 0.1
+    eps: float = 5.0
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.omega_min <= self.omega_max <= 1:
+            raise ValueError("expected 0 <= omega_min <= omega_max <= 1")
+        if not math.isfinite(self.eps) or self.eps < 0:
+            raise ValueError("eps must be finite and nonnegative")
+
+    def _native(
+        self, experience: npt.ArrayLike, dimension: int
+    ) -> tuple[npt.NDArray[np.float32], int, int, int, float]:
+        with np.errstate(over="ignore"):
+            path = np.ascontiguousarray(experience, dtype=np.float32)
+        if path.ndim != 2 or path.shape[1] != dimension or len(path) < 2:
+            raise ValueError("experience must have shape (waypoints >= 2, dimension)")
+        if not np.isfinite(path).all():
+            raise ValueError("experience must be finite in float32")
+
+        last = len(path) - 1
+        # A connection can traverse overlapping phases in reverse.
+        check_count(2 * last + 1, "maximum experience path length")
+        minimum = max(1, int(self.omega_min * last))
+        maximum = max(minimum + 1, int(self.omega_max * last))
+        return path, last, minimum, maximum, self.eps
+
+
 class RRTResult(TypedDict):
     status: Status
     nodes: int
@@ -121,7 +156,7 @@ def build_rrt(
     specialize_types: Set[SpecializationType] | None = None,
     cache: bool = True,
 ) -> RRTBuild:
-    """Generate and compile RRT-Connect into output/librrt.so using nvcc or hipcc.
+    """Generate and compile both planners into output/librrt.so using nvcc or hipcc.
 
     Requires the selected GPU toolkit, but no GPU. Each call generates sources
     and model metadata; matching sources and compiler settings reuse a cached
@@ -131,7 +166,7 @@ def build_rrt(
     The result includes codegen, nvcc/hipcc, and total wall times in seconds.
     Compilation time is zero on a cache hit.
 
-    specialize_types adds one search kernel for that union of sdf obstacle
+    specialize_types adds a search kernel per planner for that union of sdf obstacle
     classes. Counts and poses stay dynamic. Each solve uses it if every
     referenced environment fits; otherwise the whole batch uses the generic
     kernel. None (the default) or all three classes builds only the generic
@@ -271,6 +306,15 @@ def _configure_library(library: ct.CDLL) -> None:
         ct.c_void_p,
     ]
     library.rrt_solve.restype = ct.c_int
+    library.ertc_solve.argtypes = [
+        *library.rrt_solve.argtypes,
+        pointer_to(np.float32),
+        ct.c_uint32,
+        ct.c_uint32,
+        ct.c_uint32,
+        ct.c_double,
+    ]
+    library.ertc_solve.restype = ct.c_int
 
     library.rrt_path.argtypes = [
         ct.c_void_p,
@@ -289,7 +333,7 @@ def _configure_library(library: ct.CDLL) -> None:
 
 
 class Planner:
-    """A reusable batch of RRT-Connect problems with owned GPU search and scene buffers.
+    """A reusable batch of planning problems with owned GPU search and scene buffers.
 
     Geometry is a list of sdf collision objects for one environment, or a list
     of such lists for multiple environments.
@@ -382,9 +426,17 @@ class Planner:
         environment_ids: npt.ArrayLike,
         seeds: npt.ArrayLike,
         *,
+        experience: npt.ArrayLike | None = None,
+        ert: ERTConfig | None = None,
         shortcut: ShortcutConfig | None = None,
     ) -> list[RRTResult]:
         """Solve, optionally shorten, and replace the stored paths.
+
+        Pass one experience of shape (waypoints, dimension) in control joint order
+        to run ERT-Connect for the whole batch. Each problem maps the waypoints
+        to its endpoints before searching. Detours require intermediate waypoints.
+        max_nodes counts tree nodes. Both planners use max_rounds. step_size and goal_bias apply
+        only to the default RRT-Connect search.
 
         Shortcutting uses the same per-problem seeds and environments as planning.
         path_length reports the final vertex count; nodes and rounds describe the search.
@@ -402,10 +454,18 @@ class Planner:
         if (ids >= self.environment_count).any():
             raise ValueError("environment ID out of range")
 
+        solve = self.library.rrt_solve
+        extra: tuple[object, ...] = ()
+        if experience is not None:
+            solve = self.library.ertc_solve
+            extra = (ert or ERTConfig())._native(experience, self.dimension)
+        elif ert is not None:
+            raise ValueError("ert requires an experience path")
+
         shortcut_struct = None if shortcut is None else native_shortcut(shortcut)
         results = np.zeros(self.problem_count, dtype=RRT_RESULT)
         self._path_lengths = None
-        status = self.library.rrt_solve(
+        status = solve(
             self.handle,
             start,
             goal,
@@ -413,6 +473,7 @@ class Planner:
             seed,
             results,
             None if shortcut_struct is None else shortcut_struct.ctypes.data,
+            *extra,
         )
         self.check(status)
         self._path_lengths = results["path_length"].tolist()

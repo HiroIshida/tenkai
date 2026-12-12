@@ -19,12 +19,10 @@ struct PathOutput {
 
 // A path that does not fit is dropped; the host sees `used` exceed the capacity
 // and solves again with a larger output.
-__device__ inline uint32_t emit_path(PathOutput output,
-                                     size_t id,
-                                     const Scalar* nodes,
-                                     const uint32_t* indices,
-                                     uint32_t length,
-                                     const tenkai::ShortcutConfig& shortcut) {
+__device__ inline Scalar* reserve_path(PathOutput output,
+                                       size_t id,
+                                       uint32_t length,
+                                       const tenkai::ShortcutConfig& shortcut) {
   const uint32_t lane = threadIdx.x % 32;
   const bool shorten = output.distances && length >= 3;
   // A shortcut can insert one vertex per step.
@@ -39,10 +37,21 @@ __device__ inline uint32_t emit_path(PathOutput output,
   }
   offset = __shfl_sync(0xffffffffu, offset, 0);
   if (offset + length + steps > output.capacity) {
-    return length;
+    return nullptr;
   }
+  return output.coordinates + offset * rrt_dimension;
+}
 
-  Scalar* path = output.coordinates + offset * rrt_dimension;
+__device__ inline uint32_t emit_path(PathOutput output,
+                                     size_t id,
+                                     const Scalar* nodes,
+                                     const uint32_t* indices,
+                                     uint32_t length,
+                                     const tenkai::ShortcutConfig& shortcut) {
+  Scalar* path = reserve_path(output, id, length, shortcut);
+  if (!path)
+    return length;
+  const uint32_t lane = threadIdx.x % 32;
   for (size_t i = lane; i < size_t(length) * rrt_dimension; i += 32) {
     path[i] = nodes[size_t(indices[i / rrt_dimension]) * rrt_dimension +
                     i % rrt_dimension];
@@ -53,18 +62,17 @@ __device__ inline uint32_t emit_path(PathOutput output,
 
 class PathBatch {
  public:
-  PathBatch(size_t problems, uint32_t max_nodes)
-      : max_nodes_(max_nodes),
-        offsets_(problems),
-        host_offsets_(problems),
-        lengths_(problems) {}
+  explicit PathBatch(size_t problems)
+      : offsets_(problems), host_offsets_(problems), lengths_(problems) {}
 
-  PathOutput output(const tenkai::ShortcutConfig* shortcut) {
+  PathOutput output(const tenkai::ShortcutConfig* shortcut,
+                    uint32_t max_length) {
     const bool shorten =
         shortcut && shortcut->max_steps && shortcut->max_empty_steps;
     // Shortcutting indexes a path and its inserted vertices with uint32_t.
-    if (shorten && shortcut->max_steps != UINT32_MAX &&
-        shortcut->max_steps > UINT32_MAX - max_nodes_) {
+    if (shorten &&
+        (shortcut->max_steps == UINT32_MAX ? max_length : shortcut->max_steps) >
+            UINT32_MAX - max_length) {
       throw std::length_error("shortcut path capacity overflow");
     }
     if (!capacity_) {
@@ -129,7 +137,6 @@ class PathBatch {
     capacity_ = vertices;
   }
 
-  uint32_t max_nodes_;
   size_t capacity_ = 0;
   size_t vertices_ = 0;
   DeviceBuffer<Scalar> coordinates_;

@@ -67,6 +67,20 @@ extern "C" int rrt_solve(void* handle, const double* starts, const double* goals
     }
     return 0;
 }
+extern "C" int ertc_solve(void* handle, const double* starts, const double* goals,
+                         const uint32_t* ids, const uint64_t* seeds, Result* output,
+                         const ShortcutConfig* shortcut, const float* experience,
+                         uint32_t last, uint32_t min_inc, uint32_t max_inc, double eps) {
+    int status = rrt_solve(handle, starts, goals, ids, seeds, output, shortcut);
+    auto& context = *static_cast<Context*>(handle);
+    for (uint32_t i = 0; i < context.problems; ++i) {
+        auto& path = context.paths[i];
+        path.assign(experience, experience + (last + 1) * 2);
+        path.insert(path.end(), {double(min_inc), double(max_inc), eps, double(ids[i])});
+        output[i].path_length = path.size() / 2;
+    }
+    return status;
+}
 extern "C" int rrt_path(void* handle, uint32_t problem, double* output,
                        uint32_t capacity, uint32_t* length) {
     auto& context = *static_cast<Context*>(handle);

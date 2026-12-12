@@ -10,7 +10,7 @@ from tenkai.cuda import (
     generate_rrt_sources,
 )
 from tenkai.modeling import JointInfo, JointKind, KinematicModel, SelfCollisionRules, Sphere
-from tenkai.rrt import Planner, RRTBuild, RRTConfig, RRTResult, build_rrt
+from tenkai.rrt import ERTConfig, Planner, RRTBuild, RRTConfig, RRTResult, build_rrt
 from tenkai.shortcut import ShortcutConfig
 
 __all__ = [
@@ -29,6 +29,7 @@ __all__ = [
     "Planner",
     "RRTBuild",
     "RRTConfig",
+    "ERTConfig",
     "RRTResult",
     "build_rrt",
     "ShortcutConfig",
