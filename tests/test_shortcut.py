@@ -244,6 +244,20 @@ def test_snapping_and_collisions_in_independent_environments(kernel_build: RRTBu
 
 
 @pytest.mark.gpu
+def test_collision_in_last_partial_warp_blocks_shortcut(kernel_build: RRTBuild) -> None:
+    path = np.array([[-1, -1], [-1, 1], [1, 1]])
+    config = ShortcutConfig(max_steps=1, range_ratio=1, snap_to_vertex=0.1)
+    # Only sample 36 of the 40-segment diagonal hits the obstacle.
+    obstacle = sdf.Sphere((0.8, 0.8, 0), 0.01)
+    with kernel_build.planner([[], [obstacle]]) as planner:
+        clear, blocked = run_shortcut(
+            planner, [path, path], [0, 1], [21, 21], config=config, resolution=0.071
+        )
+    np.testing.assert_array_equal(clear, path[[0, -1]])
+    np.testing.assert_array_equal(blocked, path)
+
+
+@pytest.mark.gpu
 def test_empty_step_limit_and_default_limits(kernel_build: RRTBuild) -> None:
     path = np.array([[-1, 0], [0, 0], [0, 1]])
     config = ShortcutConfig(max_steps=2, max_empty_steps=1, range_ratio=1, snap_to_vertex=0)
