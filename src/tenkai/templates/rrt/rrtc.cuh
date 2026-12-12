@@ -198,18 +198,19 @@ __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
     } else {
       uint64_t base =
           problem.seed + uint64_t(round) * UINT64_C(0xd1342543de82ef95);
-      const bool biased = rrt_uniform(base) < config.goal_bias;
+      const bool biased = uniform01(base) < config.goal_bias;
       const Scalar* bias_target =
           active == RrtTree::Start ? problem.goal : problem.start;
 
       for (uint32_t d = lane; d < rrt_dimension; d += 32) {
-        uint64_t rng = base + uint64_t(d) * UINT64_C(0x9e3779b97f4a7c15);
         if (biased) {
           candidate.q[d] = bias_target[d];
         } else {
+          uint64_t rng = base;
+          advance_rng(rng, d);
           candidate.q[d] = Scalar(double(space.lower[d]) +
-                                  rrt_uniform(rng) * (double(space.upper[d]) -
-                                                      double(space.lower[d])));
+                                  uniform01(rng) * (double(space.upper[d]) -
+                                                    double(space.lower[d])));
         }
       }
       if (lane == 0) {
@@ -368,13 +369,13 @@ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks<false>()) void tenkai_rrtc(
                        all_parents, all_trees, all_paths, state, preparation);
     __syncwarp();
 
-    const uint32_t length = emit_path(
+    const uint32_t vertex_count = emit_path(
         paths, id, all_nodes + worker * config.max_nodes * rrt_dimension,
         all_paths + worker * config.max_nodes, state.result.path_length,
         shortcut);
     if (threadIdx.x % 32 == 0) {
       tenkai::RrtResult result = state.result;
-      result.path_length = length;
+      result.path_length = vertex_count;
       results[id] = result;
     }
     __syncwarp();
@@ -396,20 +397,20 @@ __global__ void __launch_bounds__(128, tenkai_f32::rrtc_min_blocks<true>())
   const size_t id = size_t(blockIdx.x) * 4 + threadIdx.x / 32;
   if (id >= problem_count)
     return;
-  const uint32_t length = results[id].path_length;
-  if (length < 3)
+  const uint32_t vertex_count = results[id].path_length;
+  if (vertex_count < 3)
     return;
   const uint64_t offset = output.offsets[id];
   const uint64_t steps =
-      config.max_steps == UINT32_MAX ? length : config.max_steps;
-  if (offset + length + steps > output.capacity)
+      config.max_steps == UINT32_MAX ? vertex_count : config.max_steps;
+  if (offset + vertex_count + steps > output.capacity)
     return;
 
   __shared__ ShortcutState states[4];
-  const uint32_t shortened = shortcut_path(
+  const uint32_t shortened = states[threadIdx.x / 32].shorten(
       output.coordinates + offset * rrt_dimension, output.distances + offset,
-      length, problems[id].environment_id, problems[id].seed, space, scene,
-      config, states[threadIdx.x / 32]);
+      vertex_count, problems[id].environment_id, problems[id].seed, space,
+      scene, config);
   if (threadIdx.x % 32 == 0)
     results[id].path_length = shortened;
 }
