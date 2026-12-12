@@ -325,10 +325,9 @@ extern "C" __global__ void tenkai_rrtc_prepare(
   preparation[id] = initial;
 }
 
-template <unsigned Types = tenkai_f32::AllTypes,
-          bool ZeroReference = false,
-          bool Shortcut = true>
-__global__ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks<Shortcut>()) void tenkai_rrtc(
+template <unsigned Types = tenkai_f32::AllTypes, bool ZeroReference = false>
+__global__
+__launch_bounds__(128, tenkai_f32::rrtc_min_blocks<false>()) void tenkai_rrtc(
     const tenkai_f32::RrtProblem* problems,
     size_t problem_count,
     size_t worker_count,
@@ -353,7 +352,6 @@ __global__ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks<Shortcut>()) void 
   }
 
   __shared__ RrtcState states[4];
-  __shared__ ShortcutState shortcuts[4];
   auto& state = states[threadIdx.x / 32];
   // Each warp is a worker that owns one slot of search storage.
   const size_t worker = size_t(blockIdx.x) * 4 + threadIdx.x / 32;
@@ -376,11 +374,10 @@ __global__ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks<Shortcut>()) void 
                        all_parents, all_trees, all_paths, state, preparation);
     __syncwarp();
 
-    const uint32_t length = emit_path<Shortcut>(
-        paths, id, problems[id],
-        all_nodes + worker * config.max_nodes * rrt_dimension,
-        all_paths + worker * config.max_nodes, state.result.path_length, space,
-        scene, shortcut, shortcuts[threadIdx.x / 32]);
+    const uint32_t length = emit_path(
+        paths, id, all_nodes + worker * config.max_nodes * rrt_dimension,
+        all_paths + worker * config.max_nodes, state.result.path_length,
+        shortcut);
     if (threadIdx.x % 32 == 0) {
       tenkai::RrtResult result = state.result;
       result.path_length = length;
@@ -388,6 +385,46 @@ __global__ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks<Shortcut>()) void 
     }
     __syncwarp();
   }
+}
+
+// Separate kernels keep shortcut collision checks from increasing the search
+// kernel's register requirements.
+template <bool ZeroReference>
+__global__ __launch_bounds__(
+    128,
+    tenkai_f32::rrtc_min_blocks<
+        true>()) void tenkai_shortcut(const tenkai_f32::RrtProblem* problems,
+                                      size_t problem_count,
+                                      tenkai_f32::RrtSpace space,
+                                      tenkai_f32::Scene scene,
+                                      tenkai_f32::PathOutput output,
+                                      tenkai::ShortcutConfig config,
+                                      tenkai::RrtResult* results) {
+  using namespace tenkai_f32;
+  if (ZeroReference) {
+#pragma unroll
+    for (uint32_t d = 0; d < rrt_fk_dof; ++d)
+      space.reference[d] = 0.F;
+  }
+  const size_t id = size_t(blockIdx.x) * 4 + threadIdx.x / 32;
+  if (id >= problem_count)
+    return;
+  const uint32_t length = results[id].path_length;
+  if (length < 3)
+    return;
+  const uint64_t offset = output.offsets[id];
+  const uint64_t steps =
+      config.max_steps == UINT32_MAX ? length : config.max_steps;
+  if (offset + length + steps > output.capacity)
+    return;
+
+  __shared__ ShortcutState states[4];
+  const uint32_t shortened = shortcut_path(
+      output.coordinates + offset * rrt_dimension, output.distances + offset,
+      length, problems[id].environment_id, problems[id].seed, space, scene,
+      config, states[threadIdx.x / 32]);
+  if (threadIdx.x % 32 == 0)
+    results[id].path_length = shortened;
 }
 
 #endif
