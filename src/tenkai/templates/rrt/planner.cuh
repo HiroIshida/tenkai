@@ -124,21 +124,17 @@ class RrtPlanner {
   template <unsigned Types>
   void launch_solve(const PathOutput& output,
                     const tenkai::ShortcutConfig& shortcut) {
-    const bool zero =
-        std::all_of(space_.reference, space_.reference + rrt_fk_dof,
-                    [](Scalar value) { return value == 0.F; });
-    auto kernel = zero ? tenkai_rrtc<Types, true> : tenkai_rrtc<Types, false>;
-    kernel<<<static_cast<unsigned int>((worker_count_ - 1) / 4 + 1), 128>>>(
-        problems_.data(), problem_count_, worker_count_, space_, scene_,
-        config_, nodes_.data(), parents_.data(), trees_.data(), paths_.data(),
-        results_.data(), preparation_.data(), next_problem_.data(), output,
-        shortcut);
+    tenkai_rrtc<Types>
+        <<<static_cast<unsigned int>((worker_count_ - 1) / 4 + 1), 128>>>(
+            problems_.data(), problem_count_, worker_count_, space_, scene_,
+            config_, nodes_.data(), parents_.data(), trees_.data(),
+            paths_.data(), results_.data(), preparation_.data(),
+            next_problem_.data(), output, shortcut);
     cuda_check(cudaGetLastError(), "launch RRT-Connect");
     if (output.distances) {
-      auto smoothing = zero ? tenkai_shortcut<true> : tenkai_shortcut<false>;
-      smoothing<<<static_cast<unsigned int>((problem_count_ - 1) / 4 + 1),
-                  128>>>(problems_.data(), problem_count_, space_, scene_,
-                         output, shortcut, results_.data());
+      tenkai_shortcut<<<static_cast<unsigned int>((problem_count_ - 1) / 4 + 1),
+                        128>>>(problems_.data(), problem_count_, space_, scene_,
+                               output, shortcut, results_.data());
       cuda_check(cudaGetLastError(), "launch shortcut");
     }
   }
@@ -158,15 +154,10 @@ class RrtPlanner {
     cuda_check(cudaGetDeviceProperties(&properties, device),
                "get CUDA properties");
     const void* kernels[] = {
-        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, false>),
-        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, true>),
-        reinterpret_cast<const void*>(tenkai_shortcut<false>),
-        reinterpret_cast<const void*>(tenkai_shortcut<true>),
-        reinterpret_cast<const void*>(
-            tenkai_rrtc<rrt_specialized_types, false>),
-        reinterpret_cast<const void*>(
-            tenkai_rrtc<rrt_specialized_types, true>)};
-    const size_t kernel_count = rrt_specialized_types == AllTypes ? 4 : 6;
+        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes>),
+        reinterpret_cast<const void*>(tenkai_shortcut),
+        reinterpret_cast<const void*>(tenkai_rrtc<rrt_specialized_types>)};
+    const size_t kernel_count = rrt_specialized_types == AllTypes ? 2 : 3;
     for (size_t i = 0; i < kernel_count; ++i) {
       cudaFuncAttributes attributes;
       cuda_check(cudaFuncGetAttributes(&attributes, kernels[i]),
