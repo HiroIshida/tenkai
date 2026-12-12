@@ -85,11 +85,10 @@ class RrtPlanner {
       const tenkai::ShortcutConfig settings =
           shortcut ? *shortcut : tenkai::ShortcutConfig{};
       if ((types & ~rrt_specialized_types) == 0) {
-        launch_search<rrt_specialized_types>(output, settings);
+        launch_solve<rrt_specialized_types>(output, settings);
       } else {
-        launch_search<AllTypes>(output, settings);
+        launch_solve<AllTypes>(output, settings);
       }
-      cuda_check(cudaGetLastError(), "launch RRT-Connect");
       results_.download(result.data(), result.size());
     } while (!path_batch_.finish(result));
 
@@ -123,21 +122,25 @@ class RrtPlanner {
   }
 
   template <unsigned Types>
-  void launch_search(const PathOutput& output,
-                     const tenkai::ShortcutConfig& shortcut) {
+  void launch_solve(const PathOutput& output,
+                    const tenkai::ShortcutConfig& shortcut) {
     const bool zero =
         std::all_of(space_.reference, space_.reference + rrt_fk_dof,
                     [](Scalar value) { return value == 0.F; });
-    const bool shorten = output.distances != nullptr;
-    auto kernel = zero ? (shorten ? tenkai_rrtc<Types, true, true>
-                                  : tenkai_rrtc<Types, true, false>)
-                       : (shorten ? tenkai_rrtc<Types, false, true>
-                                  : tenkai_rrtc<Types, false, false>);
+    auto kernel = zero ? tenkai_rrtc<Types, true> : tenkai_rrtc<Types, false>;
     kernel<<<static_cast<unsigned int>((worker_count_ - 1) / 4 + 1), 128>>>(
         problems_.data(), problem_count_, worker_count_, space_, scene_,
         config_, nodes_.data(), parents_.data(), trees_.data(), paths_.data(),
         results_.data(), preparation_.data(), next_problem_.data(), output,
         shortcut);
+    cuda_check(cudaGetLastError(), "launch RRT-Connect");
+    if (output.distances) {
+      auto smoothing = zero ? tenkai_shortcut<true> : tenkai_shortcut<false>;
+      smoothing<<<static_cast<unsigned int>((problem_count_ - 1) / 4 + 1),
+                  128>>>(problems_.data(), problem_count_, space_, scene_,
+                         output, shortcut, results_.data());
+      cuda_check(cudaGetLastError(), "launch shortcut");
+    }
   }
 
   static tenkai::RrtConfig checked_config(const tenkai::RrtConfig& config,
@@ -155,24 +158,21 @@ class RrtPlanner {
     cuda_check(cudaGetDeviceProperties(&properties, device),
                "get CUDA properties");
     const void* kernels[] = {
-        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, false, false>),
-        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, false, true>),
-        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, true, false>),
-        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, true, true>),
+        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, false>),
+        reinterpret_cast<const void*>(tenkai_rrtc<AllTypes, true>),
+        reinterpret_cast<const void*>(tenkai_shortcut<false>),
+        reinterpret_cast<const void*>(tenkai_shortcut<true>),
         reinterpret_cast<const void*>(
-            tenkai_rrtc<rrt_specialized_types, false, false>),
+            tenkai_rrtc<rrt_specialized_types, false>),
         reinterpret_cast<const void*>(
-            tenkai_rrtc<rrt_specialized_types, false, true>),
-        reinterpret_cast<const void*>(
-            tenkai_rrtc<rrt_specialized_types, true, false>),
-        reinterpret_cast<const void*>(
-            tenkai_rrtc<rrt_specialized_types, true, true>)};
-    const size_t kernel_count = rrt_specialized_types == AllTypes ? 4 : 8;
+            tenkai_rrtc<rrt_specialized_types, true>)};
+    const size_t kernel_count = rrt_specialized_types == AllTypes ? 4 : 6;
     for (size_t i = 0; i < kernel_count; ++i) {
       cudaFuncAttributes attributes;
       cuda_check(cudaFuncGetAttributes(&attributes, kernels[i]),
                  "get RRT kernel attributes");
       if (workers > size_t(properties.maxGridSize[0]) ||
+          (problems - 1) / 4 + 1 > size_t(properties.maxGridSize[0]) ||
           attributes.maxThreadsPerBlock < 128) {
         throw std::invalid_argument("RRT launch exceeds device/kernel limits");
       }
