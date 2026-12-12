@@ -325,7 +325,7 @@ extern "C" __global__ void tenkai_rrtc_prepare(
   preparation[id] = initial;
 }
 
-template <unsigned Types = tenkai_f32::AllTypes, bool ZeroReference = false>
+template <unsigned Types = tenkai_f32::AllTypes>
 __global__
 __launch_bounds__(128, tenkai_f32::rrtc_min_blocks<false>()) void tenkai_rrtc(
     const tenkai_f32::RrtProblem* problems,
@@ -344,12 +344,6 @@ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks<false>()) void tenkai_rrtc(
     tenkai_f32::PathOutput paths,
     tenkai::ShortcutConfig shortcut) {
   using namespace tenkai_f32;
-  // Constant zeros let the compiler fold fixed joints out of kinematics.
-  if (ZeroReference) {
-#pragma unroll
-    for (uint32_t d = 0; d < rrt_fk_dof; ++d)
-      space.reference[d] = 0.F;
-  }
 
   __shared__ RrtcState states[4];
   auto& state = states[threadIdx.x / 32];
@@ -389,23 +383,16 @@ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks<false>()) void tenkai_rrtc(
 
 // Separate kernels keep shortcut collision checks from increasing the search
 // kernel's register requirements.
-template <bool ZeroReference>
-__global__ __launch_bounds__(
-    128,
-    tenkai_f32::rrtc_min_blocks<
-        true>()) void tenkai_shortcut(const tenkai_f32::RrtProblem* problems,
-                                      size_t problem_count,
-                                      tenkai_f32::RrtSpace space,
-                                      tenkai_f32::Scene scene,
-                                      tenkai_f32::PathOutput output,
-                                      tenkai::ShortcutConfig config,
-                                      tenkai::RrtResult* results) {
+__global__ void __launch_bounds__(128, tenkai_f32::rrtc_min_blocks<true>())
+    tenkai_shortcut(const tenkai_f32::RrtProblem* problems,
+                    size_t problem_count,
+                    tenkai_f32::RrtSpace space,
+                    tenkai_f32::Scene scene,
+                    tenkai_f32::PathOutput output,
+                    tenkai::ShortcutConfig config,
+                    tenkai::RrtResult* results) {
   using namespace tenkai_f32;
-  if (ZeroReference) {
-#pragma unroll
-    for (uint32_t d = 0; d < rrt_fk_dof; ++d)
-      space.reference[d] = 0.F;
-  }
+
   const size_t id = size_t(blockIdx.x) * 4 + threadIdx.x / 32;
   if (id >= problem_count)
     return;
