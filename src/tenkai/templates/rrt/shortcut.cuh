@@ -49,6 +49,15 @@ struct ShortcutPoint {
   }
 };
 
+__device__ inline double shortcut_ratio(uint32_t sample,
+                                        uint32_t segments,
+                                        double reciprocal) {
+  // Multiplication alone can round differently from double division.
+  const double estimate = double(sample) * reciprocal;
+  const double remainder = fma(-estimate, double(segments), double(sample));
+  return fma(remainder, reciprocal, estimate);
+}
+
 struct ShortcutState {
   enum Metric : uint32_t { LeftEdge, DirectEdge, RightEdge, CollisionSteps };
   uint32_t segments;
@@ -205,6 +214,7 @@ struct ShortcutState {
                            Scene scene,
                            uint32_t environment_id) const {
     const uint32_t lane = threadIdx.x % 32;
+    const double reciprocal = 1.0 / double(segments);
     const uint64_t waves = (uint64_t(segments) + 32) / 32;
     for (uint64_t wave = 0; wave < waves; ++wave) {
       const uint64_t sample = wave * 32 + lane;
@@ -215,7 +225,8 @@ struct ShortcutState {
         Scalar full[rrt_fk_dof];
         for (uint32_t d = 0; d < rrt_fk_dof; ++d)
           full[d] = space.reference[d];
-        const double ratio = double(sample) / double(segments);
+        const double ratio =
+            shortcut_ratio(uint32_t(sample), segments, reciprocal);
         for (uint32_t d = 0; d < rrt_dimension; ++d) {
           full[controls[d]] =
               sample == 0 ? a.q[d]

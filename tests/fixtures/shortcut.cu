@@ -105,3 +105,29 @@ extern "C" int test_shortcut_metrics(uint32_t count,
     device_output.download(output, metric_count * count);
   });
 }
+
+__global__ void shortcut_ratios_kernel(uint32_t count,
+                                      const uint32_t* samples,
+                                      const uint32_t* segments,
+                                      double* output) {
+  const uint32_t i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i < count)
+    output[i] = model::shortcut_ratio(samples[i], segments[i], 1.0 / double(segments[i]));
+}
+
+extern "C" int test_shortcut_ratios(uint32_t count,
+                                   const uint32_t* samples,
+                                   const uint32_t* segments,
+                                   double* output) {
+  return boundary([&] {
+    model::DeviceBuffer<uint32_t> device_samples(count);
+    model::DeviceBuffer<uint32_t> device_segments(count);
+    model::DeviceBuffer<double> device_output(count);
+    device_samples.upload(samples, count);
+    device_segments.upload(segments, count);
+    shortcut_ratios_kernel<<<(count + 255) / 256, 256>>>(
+        count, device_samples.data(), device_segments.data(), device_output.data());
+    model::cuda_check(cudaGetLastError(), "test shortcut ratios");
+    device_output.download(output, count);
+  });
+}

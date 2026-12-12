@@ -153,6 +153,32 @@ def test_candidate_lengths_and_collision_grid(metrics_build: RRTBuild, norm: str
     np.testing.assert_array_equal(output, expected)
 
 
+@pytest.mark.gpu
+def test_collision_samples_retain_double_division_rounding(kernel_build: RRTBuild) -> None:
+    pairs = [(i, n) for n in range(1, 257) for i in range(n + 1)]
+    largest = 2**32 - 1
+    pairs.extend([(largest - 1, largest), (largest, largest)])
+    samples, segments = np.asarray(pairs, dtype=np.uint32).T
+
+    random = np.random.default_rng(42)
+    counts = random.integers(1, 2**32, size=65_536, dtype=np.uint32)
+    samples = np.concatenate([samples, random.integers(counts, dtype=np.uint32)])
+    segments = np.concatenate([segments, counts])
+    expected = samples.astype(np.float64) / segments
+    output = np.empty_like(expected)
+    with kernel_build.planner([]) as planner:
+        operation = planner.library.test_shortcut_ratios
+        operation.argtypes = [
+            ct.c_uint32,
+            np.ctypeslib.ndpointer(dtype=np.uint32, flags="C_CONTIGUOUS"),
+            np.ctypeslib.ndpointer(dtype=np.uint32, flags="C_CONTIGUOUS"),
+            np.ctypeslib.ndpointer(dtype=np.float64, flags="C_CONTIGUOUS"),
+        ]
+        operation.restype = ct.c_int
+        planner.check(operation(len(samples), samples, segments, output))
+    np.testing.assert_array_equal(output.view(np.uint64), expected.view(np.uint64))
+
+
 @pytest.mark.parametrize(
     "make_config",
     [
