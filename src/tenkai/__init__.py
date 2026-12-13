@@ -9,6 +9,7 @@ from tenkai.cuda import (
     generate_fk_kernel,
     generate_rrt_sources,
 )
+from tenkai.ik import IKSolver, build_ik
 from tenkai.modeling import JointInfo, JointKind, KinematicModel, SelfCollisionRules, Sphere
 from tenkai.rrt import ERTConfig, Planner, RRTBuild, RRTConfig, RRTResult, build_rrt
 from tenkai.shortcut import ShortcutConfig
@@ -21,6 +22,8 @@ __all__ = [
     "Sphere",
     "SelfCollisionRules",
     "Options",
+    "IKSolver",
+    "build_ik",
     "generate_centers_kernel",
     "generate_collision_function",
     "generate_collision_kernel",

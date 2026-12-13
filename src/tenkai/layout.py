@@ -36,7 +36,7 @@ SHORTCUT_CONFIG = _c_struct(
     ("snap_to_vertex", "<f8"),
 )
 
-CPP_STRUCTS = {
+SCENE_STRUCTS = {
     "tenkai_f32::Vec3": VEC3,
     "tenkai_f32::Pose": POSE,
     "tenkai_f32::Box": BOX,
@@ -45,6 +45,9 @@ CPP_STRUCTS = {
     "tenkai_f32::Ground": GROUND,
     "tenkai_f32::Range": RANGE,
     "tenkai_f32::Environment": ENVIRONMENT,
+}
+CPP_STRUCTS = {
+    **SCENE_STRUCTS,
     "tenkai::RrtConfig": RRT_CONFIG,
     "tenkai::RrtResult": RRT_RESULT,
     "tenkai::ShortcutConfig": SHORTCUT_CONFIG,
@@ -56,9 +59,9 @@ def pack_struct(dtype: np.dtype[np.void], **values: object) -> npt.NDArray[np.vo
     return np.array([tuple(values[name] for name in dtype.names or ())], dtype=dtype)
 
 
-def cpp_layout_asserts() -> str:
+def cpp_layout_asserts(structs: dict[str, np.dtype[np.void]] = CPP_STRUCTS) -> str:
     lines: list[str] = []
-    for name, dtype in CPP_STRUCTS.items():
+    for name, dtype in structs.items():
         lines.append(f'static_assert(sizeof({name}) == {dtype.itemsize}, "{name} layout");')
         for field, item in (dtype.fields or {}).items():
             lines.append(f'static_assert(offsetof({name}, {field}) == {item[1]}, "{name} layout");')

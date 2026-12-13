@@ -77,6 +77,11 @@ class Pose:
         return Pose(translation, rotation)
 
     def transform_point(self, dag: Dag, point: PointNodes) -> PointNodes:
+        offset = self.rotate_vector(dag, point)
+        x, y, z = [dag.add(self.translation[i], offset[i]) for i in range(3)]
+        return x, y, z
+
+    def rotate_vector(self, dag: Dag, point: PointNodes) -> PointNodes:
         imaginary = (self.rotation[0], self.rotation[1], self.rotation[2])
         two = dag.constant(2)
         product = cross(dag, imaginary, point)
@@ -90,8 +95,7 @@ class Pose:
             total = dag.add(point[i], scaled)
             offset.append(dag.add(total, correction[i]))
 
-        x, y, z = [dag.add(self.translation[i], offset[i]) for i in range(3)]
-        return x, y, z
+        return offset[0], offset[1], offset[2]
 
     def rotation_matrix(self, dag: Dag) -> MatrixNodes:
         x, y, z, w = self.rotation
