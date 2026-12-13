@@ -123,28 +123,45 @@ struct ErtSearch {
     return nodes + size_t(i) * rrt_dimension;
   }
 
-  __device__ double weight(uint32_t i) const {
-    return 1.0 / (1.0 + 100.0 * selections[i]);
+  struct Weights {
+    uint32_t mask;
+    double value;
+  };
+
+  __device__ Weights weights(RrtTree tree, uint32_t count, size_t base) const {
+    const size_t i = base + threadIdx.x % 32;
+    const bool active = i < count && trees[i] == tree;
+    const double value = active ? 1.0 / (1.0 + 100.0 * selections[i]) : 0;
+    return {__ballot_sync(0xffffffffu, active), value};
   }
 
   __device__ uint32_t select(RrtTree tree, uint32_t count, double draw) const {
-    uint32_t selected = 0;
-    if (threadIdx.x % 32 == 0) {
-      double total = 0;
-      for (uint32_t i = 0; i < count; ++i)
-        if (trees[i] == tree)
-          total += weight(i);
-      double threshold = draw * total;
-      for (uint32_t i = 0; i < count; ++i) {
-        if (trees[i] == tree) {
-          selected = i;
-          threshold -= weight(i);
-          if (threshold <= 0)
-            break;
-        }
-      }
-      ++selections[selected];
+    // The previous nearest-node update was made by lane zero.
+    __syncwarp();
+    // Sum in insertion order so a fixed seed keeps the same search.
+    const Weights first = weights(tree, count, 0);
+    double total = 0;
+    for (size_t base = 0; base < count; base += 32) {
+      const auto w = base ? weights(tree, count, base) : first;
+      for (unsigned mask = w.mask; mask; mask &= mask - 1)
+        total += __shfl_sync(0xffffffffu, w.value, __ffs(mask) - 1);
     }
+    double threshold = draw * total;
+    uint32_t selected = 0;
+    for (size_t base = 0; base < count; base += 32) {
+      const auto w = base ? weights(tree, count, base) : first;
+      for (unsigned mask = w.mask; mask; mask &= mask - 1) {
+        const uint32_t j = __ffs(mask) - 1;
+        selected = uint32_t(base) + j;
+        threshold -= __shfl_sync(0xffffffffu, w.value, j);
+        if (threshold <= 0)
+          break;
+      }
+      if (threshold <= 0)
+        break;
+    }
+    if (threadIdx.x % 32 == 0)
+      ++selections[selected];
     return warp_broadcast(selected);
   }
 

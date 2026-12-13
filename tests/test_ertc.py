@@ -61,6 +61,24 @@ def test_mapping_preserves_shape_and_clips_to_limits(compiled: RRTBuild) -> None
 
 
 @pytest.mark.gpu
+def test_seeded_selection_across_multiple_groups_of_nodes(compiled: RRTBuild) -> None:
+    start, goal = [0, -0.75], [0, 0.75]
+    obstacles = [sdf.Sphere((0, 0, 0), 0.1)]
+    config = RRTConfig(max_nodes=70, max_rounds=128)
+    with compiled.planner(obstacles, config=config, problem_count=3, resolution=0.005) as p:
+        results = p.solve(
+            [start] * 3,
+            [goal] * 3,
+            [0] * 3,
+            [0, 1, 2],
+            experience=np.linspace(start, goal, 65),
+            ert=ERTConfig(eps=0),
+        )
+        assert all(r["status"] == "node_limit" for r in results)
+        assert [r["rounds"] for r in results] == [78, 81, 90]
+
+
+@pytest.mark.gpu
 def test_repaired_segments_interpolate_the_endpoint_shift(compiled: RRTBuild) -> None:
     experience = np.array([[0, -0.75], [0.125, -0.25], [0.125, 0.25], [0, 0.75]])
     obstacles = [sdf.Sphere((0, 0, 0), 0.1)]
