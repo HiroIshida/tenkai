@@ -237,22 +237,34 @@ struct ErtSearch {
   __device__ bool valid(ErtSegment segment, Scene scene) const {
     const uint32_t lane = threadIdx.x % 32;
     const uint32_t length = span(segment);
-    for (uint32_t base = 0; base < length; base += 32) {
-      // Short segments have fewer edges than lanes. Split their samples too.
-      const uint32_t width = 32 / min(32u, length - base);
-      const uint32_t i = base + lane / width;
-      Scalar a[rrt_dimension], b[rrt_dimension];
-      bool outside = false;
-      if (i < length) {
-        vertex(segment, i, length, a);
-        vertex(segment, i + 1, length, b);
-        outside = !rrt_in_bounds(a, space) || !rrt_in_bounds(b, space);
-      }
-      if (__any_sync(0xffffffffu, outside))
+    // Start at the middle so both halves can reject a long connection early.
+    // Each half uses up to 16 lanes for the vertices of 15 adjacent edges.
+    const uint32_t split = length / 2;
+    for (uint32_t base = 0; base < length - split; base += 15) {
+      const uint32_t left = min(15u, split - base);
+      const uint32_t right = min(15u, length - split - base);
+      const uint32_t edges = left + right;
+      const uint32_t i = lane <= left
+                             ? split - base - left + lane
+                             : split + base + min(right, lane - left - 1);
+      Scalar q[rrt_dimension];
+      vertex(segment, i, length, q);
+      if (__any_sync(0xffffffffu, !rrt_in_bounds(q, space)))
         return false;
-      const uint32_t steps = i < length ? rrt_steps(a, b, space) : 0;
-      const uint64_t checks = uint64_t(steps) + (i + 1 == length);
-      for (uint64_t step = lane % width;; step += width) {
+
+      // Both groups include their own first vertex.
+      const uint32_t edge = lane % edges;
+      const uint32_t source = edge + (edge >= left);
+      Scalar a[rrt_dimension], b[rrt_dimension];
+      for (uint32_t d = 0; d < rrt_dimension; d++) {
+        a[d] = __shfl_sync(0xffffffffu, q[d], source);
+        b[d] = __shfl_sync(0xffffffffu, q[d], source + 1);
+      }
+      const uint32_t steps = rrt_steps(a, b, space);
+      const bool last = edge + 1 == edges && base + right == length - split;
+      const uint64_t checks = uint64_t(steps) + last;
+      const uint32_t width = 1 + (31 - edge) / edges;
+      for (uint64_t step = lane / edges;; step += width) {
         const unsigned mask = __ballot_sync(0xffffffffu, step < checks);
         if (!mask)
           break;
@@ -295,7 +307,11 @@ struct ErtSearch {
 }  // namespace tenkai_f32
 
 template <unsigned Types>
+#ifdef __HIPCC__
+__global__ void __launch_bounds__(128, 8)
+#else
 __global__ void __launch_bounds__(128)
+#endif
     tenkai_ertc(const tenkai_f32::RrtProblem* problems,
                 size_t problem_count,
                 size_t worker_count,
