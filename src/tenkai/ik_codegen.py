@@ -120,33 +120,62 @@ def _residual(dag: Dag, pose: list[NodeId]) -> list[NodeId]:
 
 
 def _damped_step(dag: Dag, jacobian: list[list[NodeId]], error: list[NodeId]) -> list[NodeId]:
-    """Solve (Jᵀ W J + λI) dq = Jᵀ W e using the lower triangle."""
+    """Solve (Jᵀ W J + λI) dq = Jᵀ W e in the smaller of joint and task space."""
+    # A quarter-meter lever arm balances rotation and position errors.
+    weights = (1.0,) * 3 + (0.25**2,) * 3
+    damping = 1e-3
     n = len(jacobian[0])
-    zero = dag.constant(0)
-    h = [[zero] * (i + 1) for i in range(n)]
-    rhs = [zero] * n
-    for r, row in enumerate(jacobian):
-        # A quarter-meter lever arm balances rotation and position errors.
-        weight = dag.constant(1 if r < 3 else 0.0625)
-        for i, entry in enumerate(row):
-            a = dag.mul(weight, entry)
-            rhs[i] = dag.add(rhs[i], dag.mul(a, error[r]))
-            for j in range(i + 1):
-                h[i][j] = dag.add(h[i][j], dag.mul(a, row[j]))
-    damping = dag.constant(1e-3)
-    for i in range(n):
-        h[i][i] = dag.add(h[i][i], damping)
+    if n > len(error):
+        # Substituting dq = Jᵀ y gives (J Jᵀ + λ W⁻¹) y = e.
+        columns = [list(col) for col in zip(*jacobian)]
+        h = _gram(dag, columns, columns, [damping / w for w in weights])
+        y = _cholesky_solve(dag, h, error.copy())
+        return _transpose_mul(dag, jacobian, y)
 
+    weighted: list[list[NodeId]] = []
+    for row, w in zip(jacobian, weights, strict=True):
+        weight = dag.constant(w)
+        weighted.append([dag.mul(weight, entry) for entry in row])
+    h = _gram(dag, weighted, jacobian, [damping] * n)
+    return _cholesky_solve(dag, h, _transpose_mul(dag, weighted, error))
+
+
+def _gram(
+    dag: Dag, left: list[list[NodeId]], right: list[list[NodeId]], diagonal: list[float]
+) -> list[list[NodeId]]:
+    """Build the lower triangle of leftᵀ right + diag(diagonal)."""
+    zero = dag.constant(0)
+    h = [[zero] * (i + 1) for i in range(len(diagonal))]
+    for a, b in zip(left, right, strict=True):
+        for i, entry in enumerate(a):
+            for j in range(i + 1):
+                h[i][j] = dag.add(h[i][j], dag.mul(entry, b[j]))
+    for i, value in enumerate(diagonal):
+        h[i][i] = dag.add(h[i][i], dag.constant(value))
+    return h
+
+
+def _transpose_mul(dag: Dag, matrix: list[list[NodeId]], vector: list[NodeId]) -> list[NodeId]:
+    result: list[NodeId] = []
+    for col in zip(*matrix):
+        total = dag.constant(0)
+        for a, b in zip(col, vector, strict=True):
+            total = dag.add(total, dag.mul(a, b))
+        result.append(total)
+    return result
+
+
+def _cholesky_solve(dag: Dag, h: list[list[NodeId]], rhs: list[NodeId]) -> list[NodeId]:
+    n = len(rhs)
     # Store reciprocal diagonals so both triangular solves can reuse them.
     for i in range(n):
-        for j in range(i + 1):
-            a = h[i][j]
-            for k in range(j):
-                a = dag.sub(a, dag.mul(h[i][k], h[j][k]))
-            h[i][j] = dag.push(InverseSqrt(a)) if i == j else dag.mul(a, h[j][j])
-        for j in range(i):
-            rhs[i] = dag.sub(rhs[i], dag.mul(h[i][j], rhs[j]))
+        h[i][i] = dag.push(InverseSqrt(h[i][i]))
         rhs[i] = dag.mul(rhs[i], h[i][i])
+        for j in range(i + 1, n):
+            h[j][i] = dag.mul(h[j][i], h[i][i])
+            rhs[j] = dag.sub(rhs[j], dag.mul(h[j][i], rhs[i]))
+            for k in range(i + 1, j + 1):
+                h[j][k] = dag.sub(h[j][k], dag.mul(h[j][i], h[k][i]))
 
     for i in reversed(range(n)):
         for j in range(i + 1, n):
