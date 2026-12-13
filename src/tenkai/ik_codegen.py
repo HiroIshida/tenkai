@@ -2,7 +2,7 @@
 
 from tenkai.compiler import ControlJoint
 from tenkai.cuda import DagEmitter, Options, generate_collision_function, number, template
-from tenkai.dag import Constant, Dag, Input
+from tenkai.dag import Constant, Dag, Input, InverseSqrt, Sign, Target
 from tenkai.ids import JointId, NodeId
 from tenkai.layout import SCENE_STRUCTS, cpp_layout_asserts
 from tenkai.modeling import KinematicModel
@@ -23,20 +23,18 @@ def ik_sources(
     if link not in kin.link_names:
         raise ValueError(f"unknown IK target link: {link}")
 
-    dag, outputs = pose_jacobian(kin, link, controls)
+    n = len(controls)
+    dag, outputs = step_expressions(kin, link, controls)
     dag, outputs = dag.optimize(outputs, options.optimization)
-    emitter = DagEmitter("ik", dag, len(controls), outputs, options)
 
-    def store(index: int, value: NodeId) -> str:
-        if index < 7:
-            return f"  pose[{index}] = v{value};\n"
-        row, col = divmod(index - 7, len(controls))
-        return f"  jacobian[{row}][{col}] = v{value};\n"
+    def emit(name: str, values: list[NodeId]) -> str:
+        emitter = DagEmitter("ik", dag, n, values, options)
+        return emitter.body("q", lambda i, value: f"  {name}[{i}] = v{value};\n")
 
     spheres = config.resolve(kin)
     rules = config.resolve_rules(kin, spheres)
     replacements: list[tuple[str, str | int]] = [
-        ("DIMENSION", len(controls)),
+        ("DIMENSION", n),
         ("FK_DOF", len(kin.joints)),
         ("CONTROLS", ", ".join(map(str, controls))),
         ("LOWER", ", ".join(number(joint["lower"]) + "f" for joint in joints)),
@@ -45,7 +43,8 @@ def ik_sources(
             "CONTINUOUS",
             ", ".join(str(kin.joints[i].kind == "continuous").lower() for i in controls),
         ),
-        ("POSE_JACOBIAN", emitter.body("q", store)),
+        ("RESIDUAL", emit("e", outputs[:6])),
+        ("DELTA", emit("dq", outputs[6:])),
     ]
     return {
         "solver.cuh": template("ik/solver.cuh", replacements),
@@ -56,6 +55,17 @@ def ik_sources(
         "device_buffer.cuh": template("rrt/device_buffer.cuh"),
         "collision.cuh": generate_collision_function(kin, spheres, options, rules=rules),
     }
+
+
+def step_expressions(
+    kin: KinematicModel, link: str, controls: list[JointId]
+) -> tuple[Dag, list[NodeId]]:
+    """Return the six pose errors and the unclipped joint update."""
+    dag, outputs = pose_jacobian(kin, link, controls)
+    error = _residual(dag, outputs[:7])
+    n = len(controls)
+    jacobian = [outputs[i : i + n] for i in range(7, len(outputs), n)]
+    return dag, [*error, *_damped_step(dag, jacobian, error)]
 
 
 def pose_jacobian(
@@ -91,3 +101,55 @@ def pose_jacobian(
     for row in zip(*columns):
         outputs.extend(row)
     return dag, outputs
+
+
+def _residual(dag: Dag, pose: list[NodeId]) -> list[NodeId]:
+    target = [dag.push(Target(i)) for i in range(7)]
+    error = [dag.sub(target[i], pose[i]) for i in range(3)]
+
+    # target * conjugate(pose) expresses the rotation in the Jacobian's frame.
+    dot = dag.mul(target[3], pose[3])
+    for i in range(4, 7):
+        dot = dag.add(dot, dag.mul(target[i], pose[i]))
+    scale = dag.mul(dag.constant(2), dag.push(Sign(dot)))
+    for i, j, k in ((3, 4, 5), (4, 5, 3), (5, 3, 4)):
+        v = dag.sub(dag.mul(target[i], pose[6]), dag.mul(target[6], pose[i]))
+        v = dag.sub(v, dag.mul(target[j], pose[k]))
+        error.append(dag.mul(scale, dag.add(v, dag.mul(target[k], pose[j]))))
+    return error
+
+
+def _damped_step(dag: Dag, jacobian: list[list[NodeId]], error: list[NodeId]) -> list[NodeId]:
+    """Solve (Jᵀ W J + λI) dq = Jᵀ W e using the lower triangle."""
+    n = len(jacobian[0])
+    zero = dag.constant(0)
+    h = [[zero] * (i + 1) for i in range(n)]
+    rhs = [zero] * n
+    for r, row in enumerate(jacobian):
+        # A quarter-meter lever arm balances rotation and position errors.
+        weight = dag.constant(1 if r < 3 else 0.0625)
+        for i, entry in enumerate(row):
+            a = dag.mul(weight, entry)
+            rhs[i] = dag.add(rhs[i], dag.mul(a, error[r]))
+            for j in range(i + 1):
+                h[i][j] = dag.add(h[i][j], dag.mul(a, row[j]))
+    damping = dag.constant(1e-3)
+    for i in range(n):
+        h[i][i] = dag.add(h[i][i], damping)
+
+    # Store reciprocal diagonals so both triangular solves can reuse them.
+    for i in range(n):
+        for j in range(i + 1):
+            a = h[i][j]
+            for k in range(j):
+                a = dag.sub(a, dag.mul(h[i][k], h[j][k]))
+            h[i][j] = dag.push(InverseSqrt(a)) if i == j else dag.mul(a, h[j][j])
+        for j in range(i):
+            rhs[i] = dag.sub(rhs[i], dag.mul(h[i][j], rhs[j]))
+        rhs[i] = dag.mul(rhs[i], h[i][i])
+
+    for i in reversed(range(n)):
+        for j in range(i + 1, n):
+            rhs[i] = dag.sub(rhs[i], dag.mul(h[j][i], rhs[j]))
+        rhs[i] = dag.mul(rhs[i], h[i][i])
+    return rhs
