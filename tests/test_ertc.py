@@ -61,6 +61,18 @@ def test_mapping_preserves_shape_and_clips_to_limits(compiled: RRTBuild) -> None
 
 
 @pytest.mark.gpu
+@pytest.mark.parametrize("edges", [1, 30, 31, 32, 61, 67])
+def test_collision_inside_any_edge_blocks_reuse(compiled: RRTBuild, edges: int) -> None:
+    start, goal = [0, -0.75], [0, 0.75]
+    obstacles = [sdf.Sphere((0, 0, 0), 0.01)]
+    with compiled.planner(obstacles, config=RRTConfig(max_nodes=2), resolution=0.125) as p:
+        for edge in range(edges):
+            experience = [start] * (edge + 1) + [goal] * (edges - edge)
+            result = p.solve([start], [goal], [0], [0], experience=experience)[0]
+            assert result["status"] == "node_limit", edge
+
+
+@pytest.mark.gpu
 def test_seeded_selection_across_multiple_groups_of_nodes(compiled: RRTBuild) -> None:
     start, goal = [0, -0.75], [0, 0.75]
     obstacles = [sdf.Sphere((0, 0, 0), 0.1)]
