@@ -6,7 +6,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import assert_never
 
-from tenkai.dag import Binary, BinaryOp, Constant, Dag, Input, Optimization, Trig, dependencies
+from tenkai.dag import (
+    Binary,
+    BinaryOp,
+    Constant,
+    Dag,
+    Input,
+    InverseSqrt,
+    Optimization,
+    Sign,
+    Target,
+    Trig,
+    dependencies,
+)
 from tenkai.ids import JointId, NodeId
 from tenkai.layout import cpp_layout_asserts
 from tenkai.modeling import (
@@ -70,6 +82,12 @@ def node_expression(dag: Dag, index: NodeId, input_name: str) -> str:
             return number(value) + "f"
         case Input(joint):
             return f"{input_name}[{joint}]"
+        case Target(component):
+            return f"target[{component}]"
+        case InverseSqrt(value):
+            return f"1.0f / sqrtf(v{value})"
+        case Sign(value):
+            return f"copysignf(1.0f, v{value})"
         case Trig(op, angle):
             return f"__{op.value}f(v{angle})"
         case Binary(op, a, b):

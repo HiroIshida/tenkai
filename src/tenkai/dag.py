@@ -36,6 +36,11 @@ class Input:
 
 
 @dataclass(frozen=True)
+class Target:
+    index: int
+
+
+@dataclass(frozen=True)
 class Binary:
     op: BinaryOp
     a: NodeId
@@ -48,15 +53,25 @@ class Trig:
     angle: NodeId
 
 
-type Node = Constant | Input | Binary | Trig
+@dataclass(frozen=True)
+class InverseSqrt:
+    value: NodeId
+
+
+@dataclass(frozen=True)
+class Sign:
+    value: NodeId
+
+
+type Node = Constant | Input | Target | Binary | Trig | InverseSqrt | Sign
 
 
 def dependencies(node: Node) -> tuple[NodeId, ...]:
     match node:
-        case Constant() | Input():
+        case Constant() | Input() | Target():
             return ()
-        case Trig(angle=angle):
-            return (angle,)
+        case Trig(_, value) | InverseSqrt(value) | Sign(value):
+            return (value,)
         case Binary(a=a, b=b):
             if a == b:
                 return (a,)
@@ -162,6 +177,8 @@ class Dag:
                     node = Binary(op, remapped_nodes[a], remapped_nodes[b])
                 case Trig(op, angle):
                     node = Trig(op, remapped_nodes[angle])
+                case InverseSqrt(value) | Sign(value):
+                    node = type(node)(remapped_nodes[value])
             remapped_nodes[index] = optimizer.insert(node)
 
         optimized_outputs = [remapped_nodes[index] for index in outputs]
@@ -274,6 +291,12 @@ class Optimizer:
                 return magnitude
             case Input(index):
                 return atom(b"input", index)
+            case Target(index):
+                return atom(b"target", index)
+            case InverseSqrt(value):
+                return atom(b"inverse_sqrt", value)
+            case Sign(value):
+                return atom(b"sign", value)
             case Trig(op, angle):
                 return atom(op.value.encode(), angle)
             case Binary(op, a, b):

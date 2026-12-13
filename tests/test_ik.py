@@ -8,14 +8,16 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from helpers import FakeCompiler, evaluate
+from helpers import FakeCompiler, evaluate, execute
 
 from tenkai import IKSolver, KinematicModel, Options, build_ik, sdf
 from tenkai.build import Backend
 from tenkai.compiler import control_joints
+from tenkai.dag import Optimization
 from tenkai.ids import JointId
-from tenkai.ik_codegen import ik_sources, pose_jacobian
+from tenkai.ik_codegen import ik_sources, pose_jacobian, step_expressions
 from tenkai.modeling import read_config
+from tenkai.scheduling import schedule
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures"
@@ -49,6 +51,34 @@ def test_geometric_jacobian_matches_fk_differences(link: str) -> None:
         v, w = data[3:6], data[6]
         omega = 2 * (w * dp[3:6] - dp[6] * v + np.cross(v, dp[3:6]))
         np.testing.assert_allclose(jacobian[:, i], np.r_[dp[:3], omega], atol=1e-8)
+
+
+@pytest.mark.parametrize("mode", ["none", "basic", "algebraic"])
+def test_ik_step_matches_damped_least_squares(mode: Optimization) -> None:
+    root = ROOT / "assets/fetch"
+    kin = KinematicModel.from_urdf((root / "fetch.urdf").read_text())
+    names = read_config((root / "collision.yaml").read_text()).control_joint_names
+    controls = [JointId(kin.joint_names.index(name)) for name in names]
+    q = [0.25, 0.15, -0.3, 0.2, 1.25, -0.2, -0.9, 0.3]
+    target = np.array([0.7, -0.1, 0.8, 0.5, -0.5, 0.5, 0.5])
+
+    dag, outputs = pose_jacobian(kin, "gripper_link", controls)
+    values = evaluate(dag, q)
+    pose = np.array([values[i] for i in outputs[:7]])
+    jacobian = np.array([values[i] for i in outputs[7:]]).reshape(6, -1)
+    v, u = target[3:6], pose[3:6]
+    rotation = pose[6] * v - target[6] * u - np.cross(v, u)
+    error = np.r_[target[:3] - pose[:3], math.copysign(2, target[3:] @ pose[3:]) * rotation]
+    weighted = jacobian.T @ np.diag([1, 1, 1, 0.0625, 0.0625, 0.0625])
+    delta = np.linalg.solve(weighted @ jacobian + 1e-3 * np.eye(len(q)), weighted @ error)
+
+    dag, outputs = step_expressions(kin, "gripper_link", controls)
+    dag, outputs = dag.optimize(outputs, mode)
+    order = schedule(dag, outputs, live_budget=64)
+    for sign in (1, -1):
+        target[3:] *= sign
+        result = execute(dag, order, q, target.tolist())
+        np.testing.assert_allclose(result, np.r_[error, delta], atol=1e-5)
 
 
 @pytest.fixture
