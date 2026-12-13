@@ -40,6 +40,13 @@ dev = [
 docs = [
     "mkdocs>=1.6,<2",
 ]
+tamp = [
+    "imageio-ffmpeg>=0.5",
+    "moderngl>=5.10",
+    "pillow>=10",
+    "pycollada>=0.9",
+    "scipy>=1.13",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/tenkai"]
