@@ -3,12 +3,12 @@
 import math
 import xml.etree.ElementTree as ET
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Self
 
 from tenkai.dag import Dag
 from tenkai.ids import JointId, NodeId
-from tenkai.modeling.transform import Pose, Vector3, quaternion_product
+from tenkai.modeling.transform import PointNodes, Pose, Vector3, quaternion_product
 
 type JointKind = Literal["revolute", "continuous", "prismatic"]
 
@@ -134,6 +134,7 @@ class KinematicModel:
     joints: list[JointInfo]
     link_names: list[str]
     poses: list[Pose]
+    joint_frames: dict[NodeId, tuple[Pose, PointNodes]] = field(default_factory=dict)
 
     @property
     def joint_names(self) -> list[str]:
@@ -158,35 +159,44 @@ class KinematicModel:
         pending = deque([(root, Pose.identity(dag))])
         link_names: list[str] = []
         poses: list[Pose] = []
+        frames: dict[NodeId, tuple[Pose, PointNodes]] = {}
         while pending:
             parent, pose = pending.popleft()
             link_names.append(robot.links[parent])
             poses.append(pose)
             for index, child in outgoing[parent]:
-                child_pose = _joint_pose(dag, pose, robot.joints[index], inputs[index])
-                pending.append((child, child_pose))
+                joint = robot.joints[index]
+                world = _joint_origin(dag, pose, joint)
+                input_id = inputs[index]
+                if input_id is not None:
+                    axis = _joint_axis(dag, joint)
+                    frames[input_id] = world, axis
+                    world = _move(dag, world, joint, input_id, axis)
+                pending.append((child, world))
 
         if len(poses) != len(robot.links):
             raise ValueError("links contain a disconnected cycle")
-        return cls(dag, joints, link_names, poses)
+        return cls(dag, joints, link_names, poses, frames)
 
 
-def _joint_pose(dag: Dag, parent: Pose, joint: _Joint, input_id: NodeId | None) -> Pose:
+def _joint_origin(dag: Dag, parent: Pose, joint: _Joint) -> Pose:
     if not all(math.isfinite(value) for value in (*joint.xyz, *joint.rpy)):
         raise ValueError("joint origin must be finite: " + joint.name)
 
-    origin = Pose.from_origin(dag, joint.xyz, joint.rpy)
-    world = parent.compose(dag, origin)
-    if input_id is None:
-        return world
+    return parent.compose(dag, Pose.from_origin(dag, joint.xyz, joint.rpy))
 
+
+def _joint_axis(dag: Dag, joint: _Joint) -> PointNodes:
     x, y, z = joint.axis
     xy_norm = math.hypot(x, y)
     norm = math.hypot(xy_norm, z)
     if not math.isfinite(norm) or norm == 0:
         raise ValueError("joint axis must be finite and nonzero: " + joint.name)
-    axis = [dag.constant(value / norm) for value in joint.axis]
+    ax, ay, az = [dag.constant(value / norm) for value in joint.axis]
+    return ax, ay, az
 
+
+def _move(dag: Dag, world: Pose, joint: _Joint, input_id: NodeId, axis: PointNodes) -> Pose:
     if joint.kind == "prismatic":
         px, py, pz = [dag.mul(value, input_id) for value in axis]
         translation = world.transform_point(dag, (px, py, pz))

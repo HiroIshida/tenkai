@@ -29,7 +29,7 @@ from tenkai.layout import (
 )
 from tenkai.sdf import Geometry, SpecializationType, pack_geometry
 from tenkai.shortcut import ShortcutConfig, native_shortcut
-from tenkai.validation import check_count
+from tenkai.validation import check_count, control_bounds, unsigned_array
 
 type Status = Literal["success", "round_limit", "node_limit", "invalid_start", "invalid_goal"]
 
@@ -204,30 +204,6 @@ def build_rrt(
     )
 
 
-def _integers(values: npt.ArrayLike, name: str) -> npt.NDArray[np.generic]:
-    array = np.asarray(values)
-    if array.dtype.kind in ("i", "u") or not array.size:
-        return array
-
-    # NumPy can infer float64 for a list mixing small ints and large uint64 seeds.
-    exact = np.asarray(values, dtype=object)
-    for value in exact.flat:
-        if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
-            raise ValueError(f"{name} must contain integers")
-
-    return exact
-
-
-def unsigned_array[T: (np.uint32, np.uint64)](
-    values: npt.ArrayLike, dtype: type[T], name: str
-) -> npt.NDArray[T]:
-    array = _integers(values, name)
-    if array.size and (int(array.min()) < 0 or int(array.max()) > np.iinfo(dtype).max):
-        raise ValueError(f"{name} values must fit {np.dtype(dtype).name}")
-
-    return np.ascontiguousarray(array, dtype=dtype)
-
-
 def sampling_space(
     joints: Sequence[ControlJoint], resolution: float, norm: ResolutionNorm
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
@@ -236,18 +212,10 @@ def sampling_space(
     The native planner narrows these to float32, which can overflow, collapse
     an interval, or round a resolution to zero.
     """
-    lower = np.array([joint["lower"] for joint in joints], dtype=np.float64)
-    upper = np.array([joint["upper"] for joint in joints], dtype=np.float64)
+    lower, upper, span = control_bounds(joints)
     resolutions = np.full(len(joints), resolution, dtype=np.float64)
-
     with np.errstate(over="ignore"):
-        lower32, upper32, resolution32 = (
-            array.astype(np.float32) for array in (lower, upper, resolutions)
-        )
-    span = upper32.astype(np.float64) - lower32.astype(np.float64)
-    fits = (span > 0) & (span <= np.finfo(np.float32).max)
-    if not (np.isfinite(lower32).all() and np.isfinite(upper32).all() and fits.all()):
-        raise ValueError("control joint bounds must be finite and increasing in float32")
+        resolution32 = resolutions.astype(np.float32)
     if not (np.isfinite(resolution32).all() and (resolution32 > 0).all()):
         raise ValueError("resolution must be finite and positive in float32")
     if norm not in RESOLUTION_NORMS:

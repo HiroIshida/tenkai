@@ -24,6 +24,24 @@ pip install tenkai
 Requires Linux, Python 3.12+, and either the CUDA Toolkit (`nvcc`) or ROCm (`hipcc`, wave32 GPUs such as RDNA).
 See [example/](example/) for usage.
 
+## Find collision-free goal configurations
+
+Run `uv run python example/ik.py` to solve two Panda grasp poses.
+Pass the URDF, collision YAML, build directory and target `link` to `build_ik`.
+The solver takes root-relative targets in `[x, y, z, qx, qy, qz, qw]` order.
+
+```python
+initial = rng.uniform(solver.lower, solver.upper, (128, len(solver.joint_names)))
+solutions = solver.solve(targets, initial, environments, environment_ids, max_solutions=8)
+```
+
+Supply one set of initial configurations for the batch or one per target with shape
+`(targets, seeds, joints)`. The solver checks the final configurations for self and
+environment collisions. It returns one array per target in control joint order,
+possibly empty. Defaults are 1 mm position error and 0.01 rad orientation error.
+After the first valid solution, each pick maximizes the distance to its nearest
+previous pick in normalized joint space. Use the planner to check paths to these goals.
+
 ## Reuse one path across a batch
 
 Pass a single `experience` array of shape `(waypoints, control_joints)` to
