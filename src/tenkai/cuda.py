@@ -85,7 +85,7 @@ def node_expression(dag: Dag, index: NodeId, input_name: str) -> str:
         case Target(component):
             return f"target[{component}]"
         case InverseSqrt(value):
-            return f"1.0f / sqrtf(v{value})"
+            return f"__frsqrt_rn(v{value})"
         case Sign(value):
             return f"copysignf(1.0f, v{value})"
         case Trig(op, angle):

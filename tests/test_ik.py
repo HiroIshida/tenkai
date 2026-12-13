@@ -13,7 +13,7 @@ from helpers import FakeCompiler, evaluate, execute
 from tenkai import IKSolver, KinematicModel, Options, build_ik, sdf
 from tenkai.build import Backend
 from tenkai.compiler import control_joints
-from tenkai.dag import Optimization
+from tenkai.dag import InverseSqrt, Optimization
 from tenkai.ids import JointId
 from tenkai.ik_codegen import ik_sources, pose_jacobian, step_expressions
 from tenkai.modeling import read_config
@@ -54,12 +54,20 @@ def test_geometric_jacobian_matches_fk_differences(link: str) -> None:
 
 
 @pytest.mark.parametrize("mode", ["none", "basic", "algebraic"])
-def test_ik_step_matches_damped_least_squares(mode: Optimization) -> None:
+@pytest.mark.parametrize(
+    "q",
+    [
+        [0.25, 0.15, -0.3, 0.2],
+        pytest.param([0.0] * 6, id="singular-joint-space"),
+        pytest.param([0.0] * 7, id="singular-task-space"),
+        [0.25, 0.15, -0.3, 0.2, 1.25, -0.2, -0.9, 0.3],
+    ],
+)
+def test_ik_step_matches_damped_least_squares(mode: Optimization, q: list[float]) -> None:
     root = ROOT / "assets/fetch"
     kin = KinematicModel.from_urdf((root / "fetch.urdf").read_text())
     names = read_config((root / "collision.yaml").read_text()).control_joint_names
-    controls = [JointId(kin.joint_names.index(name)) for name in names]
-    q = [0.25, 0.15, -0.3, 0.2, 1.25, -0.2, -0.9, 0.3]
+    controls = [JointId(kin.joint_names.index(name)) for name in names[: len(q)]]
     target = np.array([0.7, -0.1, 0.8, 0.5, -0.5, 0.5, 0.5])
 
     dag, outputs = pose_jacobian(kin, "gripper_link", controls)
@@ -73,6 +81,7 @@ def test_ik_step_matches_damped_least_squares(mode: Optimization) -> None:
     delta = np.linalg.solve(weighted @ jacobian + 1e-3 * np.eye(len(q)), weighted @ error)
 
     dag, outputs = step_expressions(kin, "gripper_link", controls)
+    assert sum(isinstance(node, InverseSqrt) for node in dag.nodes) == min(6, len(q))
     dag, outputs = dag.optimize(outputs, mode)
     order = schedule(dag, outputs, live_budget=64)
     for sign in (1, -1):
