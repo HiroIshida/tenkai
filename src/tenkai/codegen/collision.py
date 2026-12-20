@@ -25,8 +25,9 @@ def generate_collision_kernel(
     *,
     rules: SelfCollisionRules = SelfCollisionRules(),
 ) -> str:
-    source = generate_collision_function(kin, spheres, options, rules=rules)
-    return source + collision_kernel(kin, spheres)
+    geometry = collision_expressions(kin, spheres, options.optimization, rules)
+    kernel, _ = collision_sources(kin, geometry, options)
+    return kernel
 
 
 def generate_collision_function(
@@ -37,11 +38,23 @@ def generate_collision_function(
     rules: SelfCollisionRules = SelfCollisionRules(),
 ) -> str:
     geometry = collision_expressions(kin, spheres, options.optimization, rules)
+    return _standalone_function(geometry, options)
+
+
+def collision_sources(
+    kin: KinematicModel, geometry: CollisionDag, options: Options
+) -> tuple[str, str]:
+    """Return the complete batch kernel and the standalone function it embeds."""
+    function = _standalone_function(geometry, options)
+    return function + collision_kernel(kin, geometry.spheres), function
+
+
+def _standalone_function(geometry: CollisionDag, options: Options) -> str:
     leaves = CollisionLeaves(geometry)
     function = collision_function(
         "tenkai_collision_one",
         geometry,
-        range(len(spheres)),
+        range(len(geometry.spheres)),
         leaves,
         options,
         "inline",

@@ -9,15 +9,11 @@ from tempfile import TemporaryDirectory
 from typing import Literal, TypedDict
 
 from tenkai.build import Compilation, CompileOptions, compile_library
-from tenkai.codegen.collision import (
-    collision_bindings,
-    generate_collision_function,
-    generate_collision_kernel,
-)
+from tenkai.codegen.collision import collision_bindings, collision_sources
 from tenkai.codegen.emitter import Options, generate_centers_kernel, generate_fk_kernel
-from tenkai.codegen.rrt import generate_rrt_sources
+from tenkai.codegen.rrt import check_rrt_controls, rrt_sources
 from tenkai.dag import Optimization
-from tenkai.modeling import KinematicModel, read_config
+from tenkai.modeling import KinematicModel, collision_expressions, read_config
 from tenkai.modeling.collision import CollisionConfig
 from tenkai.modeling.resolved import ControlJoint as ControlJoint
 from tenkai.modeling.resolved import ResolvedModel
@@ -97,7 +93,7 @@ def generate(
     specialize_types: Set[SpecializationType] | None = None,
 ) -> Generation:
     """Write generated sources and model.json to output."""
-    geometry_type_mask(specialize_types)
+    type_mask = geometry_type_mask(specialize_types)
     total = time.perf_counter()
     kin, config, parsed = read_inputs(urdf_path, yaml_path)
     model = ResolvedModel.from_config(kin, config)
@@ -107,34 +103,26 @@ def generate(
         "spheres_and_controls": time.perf_counter() - parsed,
     }
 
-    files: dict[str, str] = {}
     start = time.perf_counter()
-    files["collision.cuh"] = generate_collision_kernel(kin, spheres, options, rules=rules)
+    geometry = collision_expressions(kin, spheres, options.optimization, rules)
+    kernel, function = collision_sources(kin, geometry, options)
+    files = {"collision.cuh": kernel}
     if target == "collision":
         files.update(collision_bindings(kin))
     timings["collision_codegen"] = time.perf_counter() - start
 
     start = time.perf_counter()
     if target == "rrt" and model.controls:
-        files.update(
-            generate_rrt_sources(
-                kin,
-                spheres,
-                model.control_indices,
-                options,
-                rules=rules,
-                specialize_types=specialize_types,
-            )
-        )
+        controls = model.control_indices
+        check_rrt_controls(kin, controls)
+        files.update(rrt_sources(kin, geometry, controls, options, type_mask))
     timings["rrt_codegen"] = time.perf_counter() - start
 
     if all_kernels:
         start = time.perf_counter()
         files["fk.cuh"] = generate_fk_kernel(kin, len(kin.poses) - 1, options)
         files["centers.cuh"] = generate_centers_kernel(kin, spheres, options)
-        files["collision_function.cuh"] = generate_collision_function(
-            kin, spheres, options, rules=rules
-        )
+        files["collision_function.cuh"] = function
         timings["auxiliary_codegen"] = time.perf_counter() - start
 
     start = time.perf_counter()
