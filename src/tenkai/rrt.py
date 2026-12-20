@@ -2,32 +2,27 @@
 
 import ctypes as ct
 import math
-import time
 from collections.abc import Sequence, Set
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from types import TracebackType
-from typing import Any, Literal, Self, TypedDict
+from typing import Literal, TypedDict
 
 import numpy as np
 import numpy.typing as npt
 
-from tenkai.build import Backend, CompileOptions, compile_library
+from tenkai.build import Backend, CompileOptions
 from tenkai.build import BuildInfo as BuildInfo
-from tenkai.compiler import ControlJoint, ModelMetadata, generate
-from tenkai.cuda import Options
-from tenkai.layout import (
-    BOX,
-    CYLINDER,
-    ENVIRONMENT,
-    GROUND,
-    RRT_CONFIG,
-    RRT_RESULT,
-    SPHERE,
-    pack_struct,
+from tenkai.collision import (
+    SCENE_ARGUMENTS,
+    CollisionBuild,
+    CollisionChecker,
+    pointer_to,
+    scene_arguments,
 )
-from tenkai.sdf import Geometry, SpecializationType, pack_geometry
+from tenkai.compiler import ControlJoint, ModelMetadata, compile_model
+from tenkai.cuda import Options
+from tenkai.layout import RRT_CONFIG, RRT_RESULT, pack_struct
+from tenkai.sdf import Geometry, SpecializationType
 from tenkai.shortcut import ShortcutConfig, native_shortcut
 from tenkai.validation import check_count, control_bounds, unsigned_array
 
@@ -105,14 +100,7 @@ class RRTResult(TypedDict):
     path_length: int
 
 
-@dataclass
-class RRTBuild:
-    library: Path
-    model: ModelMetadata
-    toolchain: BuildInfo
-    timings: dict[str, float] = field(default_factory=dict)
-    cache_hit: bool = False
-
+class RRTBuild(CollisionBuild):
     def planner(
         self,
         geometry: Geometry,
@@ -173,32 +161,16 @@ def build_rrt(
     kernel. An empty set specializes environments without Box, Sphere, or Cylinder.
     options.ground fixes Ground presence for every environment at compile time.
     """
-    begin = time.perf_counter()
-    compile_options = CompileOptions(backend=backend, arch=arch, max_registers=max_registers)
-
-    directory = Path(output).resolve()
-    with TemporaryDirectory(prefix="tenkai-sources-") as temporary:
-        generated = Path(temporary)
-        generation = generate(
-            Path(urdf), Path(spheres), generated, options, specialize_types=specialize_types
-        )
-        model = generation.model
-        if not model["control_joints"]:
-            raise ValueError("RRT requires at least one control_joint_names entry")
-
-        compiled = compile_library(
-            generated,
-            "rrt/bindings.cu",
-            directory / "librrt.so",
-            options=compile_options,
-            cache=cache,
-        )
-
-    timings = {
-        "codegen": generation.timings["total"],
-        compiled.compiler_name: compiled.seconds,
-        "total": time.perf_counter() - begin,
-    }
+    compiled, model, timings = compile_model(
+        "rrt",
+        urdf,
+        spheres,
+        output,
+        options,
+        CompileOptions(backend=backend, arch=arch, max_registers=max_registers),
+        cache=cache,
+        specialize_types=specialize_types,
+    )
     return RRTBuild(
         compiled.library, model, compiled.toolchain, timings, cache_hit=compiled.cache_hit
     )
@@ -229,29 +201,12 @@ def sampling_space(
 
 
 def _configure_library(library: ct.CDLL) -> None:
-    def pointer_to(dtype: npt.DTypeLike) -> type[Any]:
-        return np.ctypeslib.ndpointer(dtype=dtype, flags="C_CONTIGUOUS")
-
-    floats, ids, seeds, flags = (
-        pointer_to(t) for t in (np.float64, np.uint32, np.uint64, np.uint8)
-    )
-
-    library.rrt_error.argtypes = []
-    library.rrt_error.restype = ct.c_char_p
-
+    floats, ids, seeds = (pointer_to(t) for t in (np.float64, np.uint32, np.uint64))
     library.rrtc_create_scene.argtypes = [
         pointer_to(RRT_CONFIG),
         ct.c_uint32,
         ct.c_uint32,
-        ct.c_uint32,
-        pointer_to(ENVIRONMENT),
-        pointer_to(BOX),
-        ct.c_uint32,
-        pointer_to(SPHERE),
-        ct.c_uint32,
-        pointer_to(CYLINDER),
-        ct.c_uint32,
-        pointer_to(GROUND),
+        *SCENE_ARGUMENTS,
         floats,
         floats,
         floats,
@@ -259,9 +214,6 @@ def _configure_library(library: ct.CDLL) -> None:
         ct.POINTER(ct.c_void_p),
     ]
     library.rrtc_create_scene.restype = ct.c_int
-
-    library.rrt_destroy.argtypes = [ct.c_void_p]
-    library.rrt_destroy.restype = None
 
     # The optional shortcut config is passed by address or as NULL.
     library.rrt_solve.argtypes = [
@@ -296,15 +248,12 @@ def _configure_library(library: ct.CDLL) -> None:
     library.rrt_paths.argtypes = [ct.c_void_p, floats, ct.c_uint64]
     library.rrt_paths.restype = ct.c_int
 
-    library.rrt_check.argtypes = [ct.c_void_p, floats, ids, ct.c_uint32, flags]
-    library.rrt_check.restype = ct.c_int
 
-
-class Planner:
+class Planner(CollisionChecker):
     """A reusable batch of planning problems with owned GPU search and scene buffers.
 
-    Geometry is a list of sdf collision objects for one environment, or a list
-    of such lists for multiple environments.
+    Supply collision objects for one environment, a list of environments,
+    or sdf.MaskedGeometry for environments with shared objects.
     Uncontrolled joints remain at zero.
     """
 
@@ -322,12 +271,10 @@ class Planner:
         check_count(problem_count, "problem_count")
         if batch_size is not None:
             check_count(batch_size, "batch_size")
-        scene = pack_geometry(geometry, ground=model["ground"])
+        scene = self._load_scene(library, model, geometry)
 
         self.problem_count = problem_count
-        self.environment_count = len(scene.environments)
         self.dimension = len(model["control_joints"])
-        self.fk_dof = len(model["input_joint_names"])
         if not 0 < self.dimension <= self.fk_dof:
             raise ValueError("model must have movable control joints")
 
@@ -337,23 +284,14 @@ class Planner:
             model["control_joints"], resolution, resolution_norm
         )
 
-        self.handle = ct.c_void_p()
-        self.library = ct.CDLL(str(Path(library).resolve()))
         _configure_library(self.library)
+        self._bind(self.library.rrt_check, self.library.rrt_destroy, self.library.rrt_error)
 
         status = self.library.rrtc_create_scene(
             pack_struct(RRT_CONFIG, **asdict(config)),
             problem_count,
             min(problem_count, batch_size or problem_count),
-            self.environment_count,
-            scene.environments,
-            scene.boxes,
-            len(scene.boxes),
-            scene.spheres,
-            len(scene.spheres),
-            scene.cylinders,
-            len(scene.cylinders),
-            scene.grounds,
+            *scene_arguments(scene),
             lower,
             upper,
             resolutions,
@@ -361,31 +299,6 @@ class Planner:
             ct.byref(self.handle),
         )
         self.check(status)
-
-    def check(self, status: int) -> None:
-        if status:
-            raise RuntimeError(self.library.rrt_error().decode())
-
-    def _require_open(self) -> None:
-        if not self.handle.value:
-            raise RuntimeError("planner is closed")
-
-    def close(self) -> None:
-        if self.handle.value:
-            self.library.rrt_destroy(self.handle)
-            self.handle = ct.c_void_p()
-
-    def __enter__(self) -> Self:
-        self._require_open()
-        return self
-
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc_value: BaseException | None,
-        traceback: TracebackType | None,
-    ) -> None:
-        self.close()
 
     def solve(
         self,
@@ -494,26 +407,3 @@ class Planner:
             paths.append(packed[offset : offset + length].copy())
             offset += length
         return paths
-
-    def collisions(
-        self, configurations: npt.ArrayLike, environment_ids: npt.ArrayLike
-    ) -> npt.NDArray[np.uint8]:
-        """Check full FK configurations, in model['input_joint_names'] order."""
-        self._require_open()
-
-        q = np.ascontiguousarray(configurations, dtype=np.float64)
-        ids = unsigned_array(environment_ids, np.uint32, "environment_ids")
-        if q.ndim != 2 or q.shape[1] != self.fk_dof:
-            raise ValueError(f"configurations must have shape (count, {self.fk_dof})")
-        if ids.shape != (len(q),):
-            raise ValueError("environment_ids must have shape (configuration count,)")
-        if not np.isfinite(q).all():
-            raise ValueError("configurations must be finite")
-        if (ids >= self.environment_count).any():
-            raise ValueError("environment ID out of range")
-
-        flags = np.empty(len(q), dtype=np.uint8)
-        status = self.library.rrt_check(self.handle, q, ids, len(q), flags)
-        self.check(status)
-
-        return flags

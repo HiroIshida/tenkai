@@ -4,7 +4,7 @@
 
 #include <vector>
 
-#include "device_buffer.cuh"
+#include "../device_buffer.cuh"
 #include "shortcut.cuh"
 
 namespace tenkai_f32 {

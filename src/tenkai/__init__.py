@@ -1,6 +1,7 @@
 """Robot-specialized CUDA code generation and motion planning."""
 
 from tenkai import sdf
+from tenkai.collision import CollisionBuild, CollisionChecker, build_collision
 from tenkai.cuda import (
     Options,
     generate_centers_kernel,
@@ -22,6 +23,9 @@ __all__ = [
     "Sphere",
     "SelfCollisionRules",
     "Options",
+    "CollisionBuild",
+    "CollisionChecker",
+    "build_collision",
     "IKSolver",
     "build_ik",
     "generate_centers_kernel",

@@ -108,9 +108,30 @@ extern "C" int rrt_paths(void* handle, double* output, uint64_t capacity) {
     return 0;
 }
 
-extern "C" int rrt_check(void*, const double* configurations, const uint32_t* ids,
-                        uint32_t count, unsigned char* output) {
-    for (uint32_t i = 0; i < count; ++i)
-        output[i] = configurations[i * 3 + 2] < double(ids[i]);
+static int scenes = 0;
+extern "C" int live_scenes() { return scenes; }
+extern "C" const char* collision_error() { return error; }
+extern "C" int collision_create_scene(uint32_t environments, const void*, const void*, uint32_t,
+                                     const void*, uint32_t, const void*, uint32_t, const void*,
+                                     void** output) {
+    *output = new uint32_t(environments);
+    ++scenes;
     return 0;
+}
+extern "C" void collision_destroy(void* handle) {
+    delete static_cast<uint32_t*>(handle);
+    --scenes;
+}
+extern "C" int collision_check(const uint32_t* environments, const double* configurations,
+                              const uint32_t* ids, uint32_t count, unsigned char* output) {
+    const auto rows = ids ? 1 : *environments;
+    for (uint32_t row = 0; row < rows; ++row)
+        for (uint32_t i = 0; i < count; ++i)
+            output[row * count + i] = configurations[i * 3 + 2] < double(ids ? ids[i] : row);
+    return 0;
+}
+extern "C" int rrt_check(void* handle, const double* configurations, const uint32_t* ids,
+                        uint32_t count, unsigned char* output) {
+    return collision_check(&static_cast<Context*>(handle)->environments, configurations,
+                           ids, count, output);
 }

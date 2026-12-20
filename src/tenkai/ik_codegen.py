@@ -52,7 +52,7 @@ def ik_sources(
         "bindings.cu": template(
             "ik/bindings.cu", (("LAYOUT_ASSERTS", cpp_layout_asserts(SCENE_STRUCTS)),)
         ),
-        "device_buffer.cuh": template("rrt/device_buffer.cuh"),
+        "device_buffer.cuh": template("device_buffer.cuh"),
         "collision.cuh": generate_collision_function(kin, spheres, options, rules=rules),
     }
 
