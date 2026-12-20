@@ -7,6 +7,7 @@ from tamp import scenes
 from tamp.motion import frames, motions
 from tamp.panda import HOME, Z, tcp
 from tamp.plan import Plan
+from tamp.rearrange import distances
 from tamp.search import Grasps, beam, required_slots
 
 EXAMPLES = Path(__file__).with_name("examples")
@@ -65,3 +66,54 @@ def test_search_reserves_access_to_target_after_parking() -> None:
     result = beam(grasps, 1, np.array([[0.45, 0.2], [0.45, -0.2]]), "random")
     assert result is not None
     np.testing.assert_array_equal(result[0], [[0, 3, 1]])
+
+
+def test_search_keeps_space_for_later_moves_with_width_one() -> None:
+    # Parking at 3 first prevents both other placements.
+    q = np.tile(HOME, (6, 3, 1))
+    q[4:, :, 0] += np.array([[0.25], [0.5]])
+    grasps = Grasps(np.arange(6), q, np.array([0, 1, 2, 0, 8, 8]))
+    result = beam(grasps, 2, np.tile([0.86, 0.45], (3, 1)), "random", width=1)
+    assert result is not None
+    np.testing.assert_array_equal(result[0], [[0, 4, 1, 3, 2]])
+    np.testing.assert_array_equal(result[1], [0.25 * 2.95])
+
+
+def test_search_rejects_parking_that_blocks_both_target_approaches() -> None:
+    # Each slot leaves one approach open, but using both makes the target unreachable.
+    grasps = Grasps(
+        np.array([0, 1, 2, 2, 3, 4]),
+        np.tile(HOME, (6, 3, 1)),
+        np.array([0, 1, 0b01010, 0b10010, 0, 0]),
+    )
+    assert beam(grasps, 2, np.zeros((2, 2)), "random") is None
+
+
+def test_search_ranks_twelve_placements_before_merging_duplicate_slots() -> None:
+    q = np.tile(HOME, (15, 3, 1))
+    q[2:, :, 0] += np.arange(1, 14)[:, None] / 16
+    grasps = Grasps(np.repeat(np.arange(4), [1, 1, 12, 1]), q, np.array([0, 1] + [0] * 13))
+    result = beam(grasps, 1, np.zeros((2, 2)), "multi")
+    assert result is not None
+    np.testing.assert_array_equal(result[0], [[0, 2, 1]])
+    np.testing.assert_array_equal(result[1], [0.125])
+
+
+def test_search_returns_best_direct_grasp_without_parking() -> None:
+    q = np.tile(HOME, (2, 3, 1))
+    q[0, 1, 0] += 0.5
+    grasps = Grasps(np.zeros(2, dtype=int), q[:, ::-1], np.zeros(2, dtype=int))
+    result = beam(grasps, 0, np.empty((0, 2)), "random")
+    assert result is not None
+    np.testing.assert_array_equal(result[0], [[1]])
+    np.testing.assert_array_equal(result[1], [0.0])
+
+
+def test_batched_path_costs_preserve_order_and_failed_paths() -> None:
+    paths = Plan.load(EXAMPLES / "random.npz").paths
+    paths[2] = np.empty((0, 7))
+    paths[5] = HOME[None]
+    expected = [
+        np.linalg.norm(np.diff(p, axis=0), axis=1).sum() if len(p) else np.inf for p in paths
+    ]
+    np.testing.assert_array_equal(distances(paths), expected)

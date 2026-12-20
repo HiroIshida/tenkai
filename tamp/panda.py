@@ -40,8 +40,11 @@ class Panda:
 
 def build(case: str) -> Panda:
     from tamp.scenes import drawer_room
+    from tamp.search import build_search
 
     backend = detect_backend()
+    if case != "single":
+        build_search()
     profile = {
         "single": "basic",
         "multi": "basic",

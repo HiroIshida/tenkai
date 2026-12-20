@@ -1,7 +1,8 @@
 # Panda task and motion planning
 
 Run from the repository root with Python 3.12 and uv. Planning needs a GPU with
-CUDA or ROCm. The default scene is the five-cylinder tabletop demo.
+CUDA or ROCm. All scenes except `single` also need a C++20 compiler
+(`CXX`, default `c++`) for the first run. The default scene is the five-cylinder tabletop demo.
 
 ```sh
 uv run --locked --group tamp python -m tamp
@@ -18,7 +19,7 @@ uv run --locked --group tamp python -m tamp random
 
 Use `--case N` to try another layout. The search is bounded and can fail.
 A successful run writes `artifacts/tamp/<scene>-<case>.npz`. The printed time
-excludes building the GPU kernels and saving the plan.
+excludes compiling the solver and saving the plan.
 
 ## Replay
 

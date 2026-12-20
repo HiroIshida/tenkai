@@ -18,7 +18,7 @@ from tamp.panda import (
 )
 from tamp.plan import Plan, valid
 from tamp.search import Grasps, beam
-from tenkai import Planner, RRTConfig, ShortcutConfig, sdf
+from tenkai import CollisionChecker, RRTConfig, ShortcutConfig, sdf
 
 RRT = RRTConfig(max_nodes=512, max_rounds=128, step_size=0.75, goal_bias=0.45)
 SHORTCUT = ShortcutConfig(max_steps=48, max_empty_steps=14, range_ratio=1.0)
@@ -42,7 +42,7 @@ def solve(
         if not np.isfinite(score[row]):
             break
         plan = Plan(xy, slots[row], grasps.q[sequences[row]], list(paths[row]))
-        if valid(robot, plan, initial):
+        if valid(robot, plan, initial, objects=objects):
             return plan
     return None
 
@@ -108,15 +108,13 @@ def contacts(robot: Panda, objects: list[sdf.Cylinder], slot: Indices, q: Floats
     for obj in objects:
         env.append([sdf.Ground(), obj])
 
-    def checks(checker: Planner, a: Floats, b: Floats) -> Mask:
+    def checks(checker: CollisionChecker, a: Floats, b: Floats) -> Mask:
         u = np.linspace(0, 1, 11)[:, None, None]
         qs = a + (b - a) * u
-        config = np.ascontiguousarray(np.broadcast_to(qs, (len(env), *qs.shape))).reshape(-1, 7)
-        ids = np.repeat(np.arange(len(env), dtype=np.uint32), len(u) * len(a))
-        flags = checker.collisions(config, ids)
+        flags = checker.collisions(qs.reshape(-1, 7))
         return flags.reshape(len(env), len(u), -1).any(axis=1).T
 
-    with robot.free.planner(env) as free, robot.carry.planner([robot.low, *env[1:]]) as carry:
+    with robot.free.checker(env) as free, robot.carry.checker([robot.low, *env[1:]]) as carry:
         approach = checks(free, q[:, 0], q[:, 1])
         up = checks(carry, q[:, 1], q[:, 2])
         lift = checks(free, q[:, 1], q[:, 2])
@@ -147,7 +145,9 @@ def connect(
     occupied = np.column_stack([np.full(count, full), changes ^ full])
     worlds, indices = np.unique(occupied, return_inverse=True)
     indices = indices.reshape(occupied.shape)
-    env = [robot.base + [o for i, o in enumerate(objects) if (1 << i) & mask] for mask in worlds]
+    active = np.ones((len(worlds), len(robot.base) + len(objects)), dtype=bool)
+    active[:, len(robot.base) :] = worlds[:, None] & (1 << np.arange(len(objects)))
+    env = sdf.MaskedGeometry([*robot.base, *objects], active)
 
     src = np.empty((count, columns, 7))
     dst = np.empty_like(src)
@@ -176,7 +176,7 @@ def connect(
                 shortcut=SHORTCUT,
             )
             batch = planner.paths()
-        costs[:, offset::2] = np.array([distance(p) for p in batch]).reshape(count, -1)
+        costs[:, offset::2] = distances(batch).reshape(count, -1)
         paths[:, offset::2] = np.fromiter(batch, dtype=object).reshape(count, -1)
 
     # Replace straight-line estimates with path lengths. Penalize tilted payloads.
@@ -200,5 +200,14 @@ def connect(
     return paths, score
 
 
-def distance(path: Floats) -> float:
-    return float(np.linalg.norm(np.diff(path, axis=0), axis=1).sum()) if len(path) else np.inf
+def distances(paths: list[Floats]) -> Floats:
+    # Group by vertex count so each path keeps its own reduction order.
+    groups: dict[int, list[int]] = {}
+    for i, path in enumerate(paths):
+        if len(path):
+            groups.setdefault(len(path), []).append(i)
+    lengths = np.full(len(paths), np.inf)
+    for indices in groups.values():
+        points = np.asarray([paths[i] for i in indices])
+        lengths[indices] = np.linalg.norm(np.diff(points, axis=1), axis=2).sum(axis=1)
+    return lengths
