@@ -9,8 +9,8 @@ import numpy as np
 import numpy.typing as npt
 
 from tenkai.build import Backend, BuildInfo, CompileOptions
+from tenkai.codegen.emitter import Options
 from tenkai.compiler import ModelMetadata, compile_model
-from tenkai.cuda import Options
 from tenkai.scene import DeviceScene, load_scene_library, pointer_to
 from tenkai.sdf import Geometry, pack_geometry
 from tenkai.validation import check_count, unsigned_array
