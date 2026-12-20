@@ -20,7 +20,7 @@ from tenkai.dag import (
     dependencies,
 )
 from tenkai.ids import JointId, NodeId
-from tenkai.layout import cpp_layout_asserts
+from tenkai.layout import SCENE_STRUCTS, cpp_layout_asserts
 from tenkai.modeling import (
     CollisionDag,
     KinematicModel,
@@ -541,6 +541,24 @@ def generate_collision_kernel(
     return source + collision_kernel(kin, spheres)
 
 
+def _collision_runtime(kin: KinematicModel, model_header: str) -> dict[str, str]:
+    return {
+        "device_buffer.cuh": template("device_buffer.cuh"),
+        "collision/bindings.cuh": template(
+            "collision/bindings.cuh", [("FK_DOF", len(kin.joints)), ("MODEL_HEADER", model_header)]
+        ),
+    }
+
+
+def collision_bindings(kin: KinematicModel) -> dict[str, str]:
+    return {
+        **_collision_runtime(kin, "collision.cuh"),
+        "collision/bindings.cu": template(
+            "collision/bindings.cu", [("LAYOUT_ASSERTS", cpp_layout_asserts(SCENE_STRUCTS))]
+        ),
+    }
+
+
 def generate_rrt_sources(
     kin: KinematicModel,
     spheres: Sequence[Sphere],
@@ -601,7 +619,7 @@ def generate_rrt_sources(
         ("COLLISION_KERNEL", collision_kernel(kin, spheres)),
     ]
 
-    files: dict[str, str] = {}
+    files = _collision_runtime(kin, "rrt/generated_model.cuh")
     for path in sorted((TEMPLATES / "rrt").iterdir()):
         name = path.relative_to(TEMPLATES).as_posix()
         files[name] = template(name, replacements)

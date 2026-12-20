@@ -99,3 +99,33 @@ def test_empty_scenes_have_no_implicit_obstacles(geometry: sdf.Geometry) -> None
 def test_scene_requires_collision_object_sequences(geometry: object) -> None:
     with pytest.raises(ValueError, match="collision objects"):
         pack_geometry(geometry)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("ground", [True, False])
+def test_masked_geometry_packs_the_same_obstacles_in_the_same_order(ground: bool) -> None:
+    obstacles: list[sdf.CollisionObject] = [
+        sdf.Cylinder((1, 0, 0), 0.05, 0.15),
+        sdf.Box((1, 2, 3), (4, 5, 6)),
+        sdf.Sphere((0, 2, 0), 0.1),
+        sdf.Cylinder((0, 0, 3), 0.12, 0.25),
+    ]
+    active = np.array([[0, 0, 0, 0], [1, 0, 1, 1], [0, 1, 0, 1], [1, 0, 1, 1]], dtype=bool)
+    if ground:
+        obstacles.insert(2, sdf.Ground(-0.6))
+        active = np.insert(active, 2, True, axis=1)
+    expected = pack_geometry(
+        [[o for o, on in zip(obstacles, row, strict=True) if on] for row in active], ground=ground
+    )
+    actual = pack_geometry(sdf.MaskedGeometry(obstacles, active), ground=ground)
+    for field in vars(expected):
+        np.testing.assert_array_equal(getattr(actual, field), getattr(expected, field))
+
+
+@pytest.mark.parametrize(
+    "active", [np.zeros((0, 1), bool), np.ones((1, 2), bool), np.array([[0]]), np.array([[False]])]
+)
+def test_masked_geometry_requires_a_boolean_row_with_ground_for_each_environment(
+    active: np.ndarray,
+) -> None:
+    with pytest.raises(ValueError):
+        pack_geometry(sdf.MaskedGeometry([sdf.Ground()], active))

@@ -104,7 +104,18 @@ type CollisionObject = Box | Sphere | Cylinder | Ground
 type CollisionObjectType = type[Box] | type[Sphere] | type[Cylinder] | type[Ground]
 # Ground presence is fixed separately from the dynamic obstacle types.
 type SpecializationType = type[Box] | type[Sphere] | type[Cylinder]
-type Geometry = Sequence[CollisionObject] | Sequence[Sequence[CollisionObject]]
+type Geometry = Sequence[CollisionObject] | Sequence[Sequence[CollisionObject]] | MaskedGeometry
+
+
+@dataclass
+class MaskedGeometry:
+    """Environments sharing obstacles, with a boolean [environment, obstacle] mask.
+
+    Include a single Ground column active in every row when the model uses ground.
+    """
+
+    obstacles: Sequence[CollisionObject]
+    active: npt.NDArray[np.bool_]
 
 
 def geometry_to_json(obstacles: Sequence[CollisionObject]) -> str:
@@ -240,7 +251,9 @@ def _native_pose(center: Vector3, rotation: Rotation) -> tuple[Vector3, npt.NDAr
 
 
 def pack_geometry(geometry: Geometry, *, ground: bool = True) -> SceneData:
-    """Pack one collision-object sequence or a sequence of environments."""
+    """Pack one environment, multiple environments, or subsets of shared obstacles."""
+    if isinstance(geometry, MaskedGeometry):
+        return _pack_masked(geometry, ground=ground)
     if _is_environment(geometry):
         return _pack_environments([geometry], ground=ground)
     if not isinstance(geometry, Sequence) or isinstance(geometry, (str, bytes)):
@@ -252,3 +265,29 @@ def pack_geometry(geometry: Geometry, *, ground: bool = True) -> SceneData:
             raise ValueError(f"geometry[{index}] must be a sequence of collision objects")
         environments.append(environment)
     return _pack_environments(environments, ground=ground)
+
+
+def _pack_masked(geometry: MaskedGeometry, *, ground: bool) -> SceneData:
+    obstacles, active = geometry.obstacles, np.asarray(geometry.active)
+    if not _is_environment(obstacles):
+        raise ValueError("obstacles must be a sequence of collision objects")
+    if active.dtype != np.bool_ or active.ndim != 2 or active.shape[1] != len(obstacles):
+        raise ValueError("active must be a boolean array of shape (environments, obstacles)")
+    if not len(active):
+        raise ValueError("at least one environment is required")
+
+    # Pack each pose once. Gather in environment order within each primitive type.
+    shared = _pack_environments([obstacles], ground=ground)
+    if ground and not active[:, [isinstance(o, Ground) for o in obstacles]].all():
+        raise ValueError("Ground must be active in every environment")
+    ranges = np.zeros(len(active), dtype=ENVIRONMENT)
+    arrays = []
+    for kind, name in zip(PRIMITIVES, _RANGE_FIELDS, strict=True):
+        selected = active[:, [isinstance(o, kind) for o in obstacles]]
+        counts = selected.sum(axis=1)
+        ranges[name]["count"] = counts
+        ranges[name]["offset"][1:] = np.cumsum(counts[:-1])
+        indices = np.nonzero(selected)[1]
+        arrays.append(np.take(getattr(shared, name), indices))
+    boxes, spheres, cylinders = arrays
+    return SceneData(ranges, boxes, spheres, cylinders, np.repeat(shared.grounds, len(active)))

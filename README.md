@@ -24,6 +24,27 @@ pip install tenkai
 Requires Linux, Python 3.12+, and either the CUDA Toolkit (`nvcc`) or ROCm (`hipcc`, wave32 GPUs such as RDNA).
 See [example/](example/) for usage.
 
+## Check configurations for collisions
+
+Use `build_collision` for collision checks alone. If you already have a
+`build_rrt` result, call its `checker` method to reuse the compiled kernels.
+Both keep the environments on the GPU for the lifetime of the checker.
+
+```python
+from tenkai import build_collision
+
+compiled = build_collision(urdf, spheres, output)
+with compiled.checker(environments) as checker:
+    flags = checker.collisions(qs, environment_ids)
+    matrix = checker.collisions(qs)
+```
+
+Each row of `qs` contains all joints in `compiled.model["input_joint_names"]`
+order. Supply one environment ID per row to get one flag per configuration.
+Omit IDs to check all pairs, with environments on rows and configurations on
+columns. A value of 1 indicates a collision. An open planner also provides
+`planner.collisions(...)` for queries using its existing environments.
+
 ## Find collision-free goal configurations
 
 Run `uv run python example/ik.py` to solve two Panda grasp poses.

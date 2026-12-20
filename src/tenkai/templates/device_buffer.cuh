@@ -16,7 +16,7 @@ inline void cuda_check(cudaError_t error, const char* operation) {
 
 inline size_t storage_product(size_t a, size_t b) {
   if (b && a > std::numeric_limits<size_t>::max() / b) {
-    throw std::length_error("RRT storage size overflow");
+    throw std::length_error("device storage size overflow");
   }
 
   return a * b;

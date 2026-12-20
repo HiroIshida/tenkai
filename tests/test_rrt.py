@@ -12,7 +12,17 @@ import numpy as np
 import pytest
 from helpers import FakeCompiler, fetch_collision_cases
 
-from tenkai import Options, Planner, RRTBuild, RRTConfig, ShortcutConfig, build_rrt, sdf
+from tenkai import (
+    CollisionBuild,
+    Options,
+    Planner,
+    RRTBuild,
+    RRTConfig,
+    ShortcutConfig,
+    build_collision,
+    build_rrt,
+    sdf,
+)
 from tenkai.build import Backend
 from tenkai.compiler import ControlJoint, ModelMetadata
 from tenkai.modeling import KinematicModel, read_config
@@ -83,6 +93,11 @@ def test_binding_round_trip_and_lifetime(binding: RRTBuild) -> None:
             planner.collisions([[0, 0, 0.5], [1, 0, 0.5]], [1, 0]), [1, 0]
         )
         assert planner.collisions(np.empty((0, 3)), []).shape == (0,)
+        assert planner.collisions(np.empty((0, 3))).shape == (2, 0)
+        np.testing.assert_array_equal(
+            planner.collisions([[0, 0, -0.5], [0, 0, 0.5], [0, 0, 2]]),
+            [[1, 0, 0], [1, 1, 0]],
+        )
         assert planner.solve(starts, goals, [1, 0], seeds) == results
         np.testing.assert_array_equal(planner.path(1), path)
     assert native.live_contexts() == 0
@@ -95,6 +110,23 @@ def test_binding_round_trip_and_lifetime(binding: RRTBuild) -> None:
         planner.collisions([[0, 0, 0]], [0])
     with pytest.raises(RuntimeError, match="closed"):
         planner.__enter__()
+
+
+def test_checker_owns_a_scene_without_creating_a_planner(binding: RRTBuild) -> None:
+    native = ct.CDLL(str(binding.library))
+    q = np.array([[0, 0, -0.5], [0, 0, 0.5], [0, 0, 2]])
+    with binding.checker([[], []]) as checker:
+        assert native.live_contexts() == 0
+        assert native.live_scenes() == 1
+        np.testing.assert_array_equal(checker.collisions(q), [[1, 0, 0], [1, 1, 0]])
+        np.testing.assert_array_equal(checker.collisions(q[::-1], [0, 1, 1]), [0, 1, 1])
+        assert checker.collisions(q[:0]).shape == (2, 0)
+        with pytest.raises(ValueError, match="environment ID"):
+            checker.collisions(q, [0, 1, 2])
+    checker.close()
+    assert native.live_scenes() == 0
+    with pytest.raises(RuntimeError, match="closed"):
+        checker.collisions(q)
 
 
 def test_context_closes_on_exception(binding: RRTBuild) -> None:
@@ -217,6 +249,16 @@ def test_build_rejects_missing_controls(tmp_path: Path) -> None:
         build_rrt(urdf, spheres, tmp_path / "build")
 
 
+def test_collision_build_omits_search_sources_with_control_joints(
+    tmp_path: Path, fake_compiler: FakeCompiler
+) -> None:
+    urdf, spheres = robot_inputs(tmp_path)
+    compiled = build_collision(urdf, spheres, tmp_path / "checker")
+    assert compiled.model["input_joint_names"] == ["x", "y"]
+    assert (compiled.library.parent / "collision/bindings.cu").exists()
+    assert not (compiled.library.parent / "rrt").exists()
+
+
 @pytest.mark.parametrize("backend", ["cuda", "hip"])
 def test_compiler_failure_includes_log(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backend: Backend
@@ -283,6 +325,42 @@ def test_invalid_specialization_before_generation(tmp_path: Path, types: object)
             specialize_types=types,  # type: ignore[arg-type]
         )
     assert not (tmp_path / "build").exists()
+
+
+@pytest.fixture(scope="module")
+def collision_only(
+    tmp_path_factory: pytest.TempPathFactory, gpu_backend: Backend, gpu_arch: str
+) -> CollisionBuild:
+    directory = tmp_path_factory.mktemp("collision")
+    urdf, spheres = robot_inputs(directory)
+    spheres.write_text("collision_spheres: {tool: {spheres: [[0, 0, 0, 0.05]]}}\n")
+    return build_collision(urdf, spheres, directory / "build", backend=gpu_backend, arch=gpu_arch)
+
+
+@pytest.mark.gpu_compile
+def test_collision_library_is_independent_of_rrt(collision_only: CollisionBuild) -> None:
+    assert not collision_only.model["control_joints"]
+    library = ct.CDLL(str(collision_only.library))
+    assert library.collision_check
+    assert not hasattr(library, "rrt_solve")
+
+
+@pytest.mark.gpu
+def test_standalone_and_bundled_checkers_agree_with_planner(
+    compiled_ground: RRTBuild, collision_only: CollisionBuild
+) -> None:
+    geometry = sdf.MaskedGeometry(
+        [sdf.Ground(-0.2), sdf.Sphere((0.5, -0.5, 0), 0.1), sdf.Cylinder((-0.5, 0.5, 0), 0.1, 1)],
+        np.array([[1, 1, 0], [1, 0, 1]], dtype=bool),
+    )
+    q = np.array([[0.5, -0.5], [0, 0], [-0.5, 0.5]])
+    with compiled_ground.planner(geometry) as planner:
+        expected = planner.collisions(q)
+        np.testing.assert_array_equal(expected, [[1, 0, 0], [0, 0, 1]])
+    for model in (compiled_ground, collision_only):
+        with model.checker(geometry) as checker:
+            np.testing.assert_array_equal(checker.collisions(q), expected)
+            np.testing.assert_array_equal(checker.collisions(q, [0, 0, 1]), [1, 0, 1])
 
 
 @pytest.fixture(scope="module")
@@ -515,6 +593,9 @@ def test_mixed_environments_share_one_build_on_gpu(
         np.testing.assert_array_equal(
             planner.collisions([[-0.5, -0.5]] * 4, [0, 1, 2, 3]), [0, 1, 0, 0]
         )
+        points = np.linspace(starts[0], goals[0], 137)
+        expected = np.stack([planner.collisions(points, [i] * len(points)) for i in range(4)])
+        np.testing.assert_array_equal(planner.collisions(points), expected)
         for index in (0, 3):
             path = planner.path(index)
             np.testing.assert_array_equal(path[0], starts[index])

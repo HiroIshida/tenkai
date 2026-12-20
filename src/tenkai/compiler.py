@@ -6,10 +6,13 @@ import time
 from collections.abc import Set
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Literal, TypedDict
 
+from tenkai.build import Compilation, CompileOptions, compile_library
 from tenkai.cuda import (
     Options,
+    collision_bindings,
     generate_centers_kernel,
     generate_collision_function,
     generate_collision_kernel,
@@ -19,6 +22,8 @@ from tenkai.cuda import (
 from tenkai.dag import Optimization
 from tenkai.modeling import KinematicModel, read_config
 from tenkai.sdf import SpecializationType, geometry_type_mask
+
+type Target = Literal["collision", "rrt"]
 
 
 class ControlJoint(TypedDict):
@@ -46,6 +51,45 @@ class ModelMetadata(TypedDict):
 class Generation:
     model: ModelMetadata
     timings: dict[str, float]
+
+
+def compile_model(
+    target: Target,
+    urdf: str | Path,
+    spheres: str | Path,
+    output: str | Path,
+    options: Options,
+    compile_options: CompileOptions,
+    *,
+    cache: bool,
+    specialize_types: Set[SpecializationType] | None = None,
+) -> tuple[Compilation, ModelMetadata, dict[str, float]]:
+    begin = time.perf_counter()
+    with TemporaryDirectory(prefix="tenkai-sources-") as temporary:
+        generated = Path(temporary)
+        generation = generate(
+            Path(urdf),
+            Path(spheres),
+            generated,
+            options,
+            target=target,
+            specialize_types=specialize_types,
+        )
+        if target == "rrt" and not generation.model["control_joints"]:
+            raise ValueError("RRT requires at least one control_joint_names entry")
+        compiled = compile_library(
+            generated,
+            f"{target}/bindings.cu",
+            Path(output).resolve() / f"lib{target}.so",
+            options=compile_options,
+            cache=cache,
+        )
+    timings = {
+        "codegen": generation.timings["total"],
+        compiled.compiler_name: compiled.seconds,
+        "total": time.perf_counter() - begin,
+    }
+    return compiled, generation.model, timings
 
 
 def control_joints(kin: KinematicModel, names: list[str]) -> list[ControlJoint]:
@@ -76,6 +120,7 @@ def generate(
     options: Options = Options(),
     all_kernels: bool = False,
     *,
+    target: Target = "rrt",
     specialize_types: Set[SpecializationType] | None = None,
 ) -> Generation:
     """Write generated sources and model.json to output."""
@@ -99,10 +144,12 @@ def generate(
     files: dict[str, str] = {}
     start = time.perf_counter()
     files["collision.cuh"] = generate_collision_kernel(kin, spheres, options, rules=rules)
+    if target == "collision":
+        files.update(collision_bindings(kin))
     timings["collision_codegen"] = time.perf_counter() - start
 
     start = time.perf_counter()
-    if controls:
+    if target == "rrt" and controls:
         files.update(
             generate_rrt_sources(
                 kin, spheres, controls, options, rules=rules, specialize_types=specialize_types
