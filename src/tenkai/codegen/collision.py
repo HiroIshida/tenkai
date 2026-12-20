@@ -142,6 +142,7 @@ class CollisionBody:
         self.dag = geometry.dag
         self.lines: list[str] = []
         self.defined: set[NodeId] = set()
+        self._vote_sites = 0
         # A live budget fixes the evaluation order chosen by the scheduler.
         self.order: dict[NodeId, int] | None = None
         if options.live_budget is not None:
@@ -158,6 +159,12 @@ class CollisionBody:
     def point(self, nodes: Sequence[NodeId]) -> str:
         self.define(nodes)
         return point_expression(nodes)
+
+    def vote(self, mode: CollisionMode) -> None:
+        # The caller votes on accumulated hits, so we can skip alternate early votes.
+        self._vote_sites += 1
+        if self._vote_sites % 2 == 0:
+            self.lines.append(mode.vote)
 
     def define(self, nodes: Sequence[NodeId]) -> None:
         needed: set[NodeId] = set()
@@ -321,11 +328,6 @@ def collision_function(
     link_collision_body(body, geometry, spheres, leaves, options, mode)
     self_collision_body(body, geometry, leaves, mode)
     source = "".join(body.lines) + "    return collision;\n"
-    if mode.vote:
-        # Half the votes save collectives; hits stay OR-ed into the return
-        # value, which the caller votes on.
-        first, *rest = source.split(mode.vote)
-        source = first + "".join(mode.vote * (i % 2) + part for i, part in enumerate(rest))
     return collision_definition(name, qualifier, source, mode)
 
 
@@ -391,7 +393,7 @@ def link_collision_body(
                             body.lines.append(leaves.obstacle(primitive, batch, body))
                             body.lines.append(mode.lane_exit)
             # All obstacle traversals rejoin before voting with the caller's mask.
-            body.lines.append(mode.vote)
+            body.vote(mode)
 
 
 def point_expression(nodes: Sequence[NodeId]) -> str:
@@ -427,4 +429,4 @@ def self_collision_body(
                 (leaves.self_pair(a, b, members[a], members[b], body), mode.lane_exit)
             )
         # All lanes rejoin after their broad-phase branch before voting.
-        body.lines.append(mode.vote)
+        body.vote(mode)
