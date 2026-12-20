@@ -6,8 +6,8 @@ from typing import Annotated
 
 import tyro
 
+from tenkai.codegen.emitter import Options
 from tenkai.compiler import generate
-from tenkai.cuda import Options
 from tenkai.dag import Optimization
 
 SCHEDULING = tyro.conf.create_mutex_group(required=False, title="scheduling")

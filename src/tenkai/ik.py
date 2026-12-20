@@ -11,7 +11,7 @@ import numpy as np
 import numpy.typing as npt
 
 from tenkai.build import Backend, CompileOptions, compile_library
-from tenkai.cuda import Options
+from tenkai.codegen.emitter import Options
 from tenkai.ik_codegen import ik_sources
 from tenkai.modeling import KinematicModel, read_config
 from tenkai.modeling.resolved import control_joints

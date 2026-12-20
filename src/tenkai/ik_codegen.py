@@ -1,13 +1,7 @@
 """Specialize pose IK to a target link and the planner's control joint order."""
 
-from tenkai.cuda import (
-    DagEmitter,
-    Options,
-    generate_collision_function,
-    number,
-    scene_sources,
-    template,
-)
+from tenkai.codegen.emitter import DagEmitter, Options, number, template
+from tenkai.cuda import generate_collision_function, scene_sources
 from tenkai.dag import Constant, Dag, Input, InverseSqrt, Sign, Target
 from tenkai.ids import JointId, NodeId
 from tenkai.layout import SCENE_STRUCTS, cpp_layout_asserts

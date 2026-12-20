@@ -12,9 +12,9 @@ import numpy.typing as npt
 
 from tenkai.build import Backend, CompileOptions
 from tenkai.build import BuildInfo as BuildInfo
+from tenkai.codegen.emitter import Options
 from tenkai.collision import ModelBuild, bind_collision_query, check_collisions
 from tenkai.compiler import ModelMetadata, compile_model
-from tenkai.cuda import Options
 from tenkai.layout import RRT_CONFIG, RRT_RESULT, pack_struct
 from tenkai.modeling.resolved import ControlJoint
 from tenkai.scene import SCENE_ARGUMENTS, DeviceScene, pointer_to, scene_arguments
