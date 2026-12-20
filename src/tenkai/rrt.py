@@ -12,17 +12,12 @@ import numpy.typing as npt
 
 from tenkai.build import Backend, CompileOptions
 from tenkai.build import BuildInfo as BuildInfo
-from tenkai.collision import (
-    SCENE_ARGUMENTS,
-    CollisionBuild,
-    CollisionChecker,
-    pointer_to,
-    scene_arguments,
-)
+from tenkai.collision import CollisionBuild, CollisionChecker
 from tenkai.compiler import ControlJoint, ModelMetadata, compile_model
 from tenkai.cuda import Options
 from tenkai.layout import RRT_CONFIG, RRT_RESULT, pack_struct
-from tenkai.sdf import Geometry, SpecializationType
+from tenkai.scene import SCENE_ARGUMENTS, pointer_to, scene_arguments
+from tenkai.sdf import Geometry, SpecializationType, pack_geometry
 from tenkai.shortcut import ShortcutConfig, native_shortcut
 from tenkai.validation import check_count, control_bounds, unsigned_array
 
@@ -202,6 +197,10 @@ def sampling_space(
 
 def _configure_library(library: ct.CDLL) -> None:
     floats, ids, seeds = (pointer_to(t) for t in (np.float64, np.uint32, np.uint64))
+    library.rrt_destroy.argtypes = [ct.c_void_p]
+    library.rrt_destroy.restype = None
+    library.rrt_error.argtypes = []
+    library.rrt_error.restype = ct.c_char_p
     library.rrtc_create_scene.argtypes = [
         pointer_to(RRT_CONFIG),
         ct.c_uint32,
@@ -271,7 +270,9 @@ class Planner(CollisionChecker):
         check_count(problem_count, "problem_count")
         if batch_size is not None:
             check_count(batch_size, "batch_size")
-        scene = self._load_scene(library, model, geometry)
+        scene = pack_geometry(geometry, ground=model["ground"])
+        self.environment_count = len(scene.environments)
+        self.fk_dof = len(model["input_joint_names"])
 
         self.problem_count = problem_count
         self.dimension = len(model["control_joints"])
@@ -284,8 +285,12 @@ class Planner(CollisionChecker):
             model["control_joints"], resolution, resolution_norm
         )
 
+        self.library = ct.CDLL(str(Path(library).resolve()))
         _configure_library(self.library)
-        self._bind(self.library.rrt_check, self.library.rrt_destroy, self.library.rrt_error)
+        self._bind_query(self.library.rrt_check)
+        self.handle = ct.c_void_p()
+        self._destroy = self.library.rrt_destroy
+        self._error = self.library.rrt_error
 
         status = self.library.rrtc_create_scene(
             pack_struct(RRT_CONFIG, **asdict(config)),

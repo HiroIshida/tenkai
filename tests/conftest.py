@@ -1,9 +1,32 @@
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 from helpers import FakeCompiler
 
 from tenkai.build import Backend, target_arch
+
+
+@pytest.fixture(scope="session")
+def binding_library(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    compiler = shutil.which("c++")
+    if compiler is None:
+        pytest.skip("binding tests require a C++ compiler")
+    library = tmp_path_factory.mktemp("binding") / "binding.so"
+    subprocess.run(
+        [
+            compiler,
+            "-std=c++14",
+            "-shared",
+            "-fPIC",
+            str(Path(__file__).with_name("fixtures") / "binding_stub.cpp"),
+            "-o",
+            str(library),
+        ],
+        check=True,
+    )
+    return library
 
 
 @pytest.fixture

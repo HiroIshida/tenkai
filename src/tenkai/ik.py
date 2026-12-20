@@ -14,8 +14,8 @@ from tenkai.build import Backend, CompileOptions, compile_library
 from tenkai.compiler import control_joints
 from tenkai.cuda import Options
 from tenkai.ik_codegen import ik_sources
-from tenkai.layout import BOX, CYLINDER, ENVIRONMENT, GROUND, SPHERE
 from tenkai.modeling import KinematicModel, read_config
+from tenkai.scene import DeviceScene, load_scene_library, pointer_to
 from tenkai.sdf import Geometry, pack_geometry
 from tenkai.validation import check_count, control_bounds, unsigned_array
 
@@ -30,7 +30,7 @@ def build_ik(
     backend: Backend = "cuda",
     arch: str | None = None,
     cache: bool = True,
-) -> "IKSolver":
+) -> "IKBuild":
     """Compile a solver for the root-relative pose of link, with the planner's joint order."""
     kin = KinematicModel.from_urdf(Path(urdf).read_text())
     config = read_config(Path(spheres).read_text())
@@ -48,24 +48,61 @@ def build_ik(
             options=CompileOptions(backend=backend, arch=arch),
             cache=cache,
         )
-    return IKSolver(
+    return IKBuild(
         compiled.library, tuple(config.control_joint_names), lower, upper, options.ground
     )
 
 
 @dataclass(frozen=True)
-class IKSolver:
+class IKBuild:
     library: Path
     joint_names: tuple[str, ...]
     lower: npt.NDArray[np.float64]
     upper: npt.NDArray[np.float64]
     ground: bool
 
+    def solver(self, geometry: Geometry) -> "IKSolver":
+        """Upload the environments once and reuse them across solve calls."""
+        return IKSolver(self, geometry)
+
+    @cached_property
+    def _native(self) -> ct.CDLL:
+        lib = load_scene_library(self.library)
+        floats, indices = pointer_to(np.float32), pointer_to(np.uint32)
+        lib.ik_solve.argtypes = [
+            ct.c_void_p,
+            ct.c_uint32,
+            ct.c_uint32,
+            ct.c_uint32,
+            ct.c_uint32,
+            ct.c_uint32,
+            ct.c_float,
+            ct.c_float,
+            ct.c_float,
+            floats,
+            floats,
+            indices,
+            floats,
+            indices,
+        ]
+        lib.ik_solve.restype = ct.c_int
+        return lib
+
+
+class IKSolver(DeviceScene):
+    """Solve batches against fixed GPU environments. Use as a context manager or call close()."""
+
+    def __init__(self, build: IKBuild, geometry: Geometry) -> None:
+        scene = pack_geometry(geometry, ground=build.ground)
+        self.joint_names = build.joint_names
+        self.lower = build.lower
+        self.upper = build.upper
+        super().__init__(build._native, scene)
+
     def solve(
         self,
         targets: npt.ArrayLike,
         initial: npt.ArrayLike,
-        geometry: Geometry,
         environment_ids: npt.ArrayLike,
         *,
         iterations: int = 24,
@@ -86,6 +123,7 @@ class IKSolver:
         until its distance is <= min_distance or max_solutions is reached. The L2
         distance uses fractions of joint ranges and shortest turns for continuous joints.
         """
+        self._require_open()
         check_count(iterations, "iterations")
         check_count(max_solutions, "max_solutions")
         if not 0 < position_tolerance <= math.sqrt(np.finfo(np.float32).max):
@@ -119,17 +157,17 @@ class IKSolver:
         if (q < self.lower.astype(np.float32)).any() or (q > self.upper.astype(np.float32)).any():
             raise ValueError("initial positions must be within joint limits")
 
-        scene = pack_geometry(geometry, ground=self.ground)
         ids = unsigned_array(environment_ids, np.uint32, "environment_ids")
         if ids.shape != (batch,):
             raise ValueError("environment_ids must have shape (batch,)")
-        if (ids >= len(scene.environments)).any():
+        if (ids >= self.environment_count).any():
             raise ValueError("environment ID out of range")
 
         limit = min(max_solutions, seeds)
         output = np.empty((batch, limit, n), dtype=np.float32)
         counts = np.empty(batch, dtype=np.uint32)
-        error = self._native.ik_solve(
+        status = self.library.ik_solve(
+            self.handle,
             batch,
             seeds,
             stride,
@@ -141,55 +179,11 @@ class IKSolver:
             poses,
             q,
             ids,
-            scene.environments,
-            len(scene.environments),
-            scene.boxes,
-            len(scene.boxes),
-            scene.spheres,
-            len(scene.spheres),
-            scene.cylinders,
-            len(scene.cylinders),
-            scene.grounds,
             output,
             counts,
         )
-        if error is not None:
-            raise RuntimeError(error.decode())
+        self.check(status)
         return [row[:count] for row, count in zip(output, counts, strict=True)]
-
-    @cached_property
-    def _native(self) -> ct.CDLL:
-        lib = ct.CDLL(str(self.library))
-        floats, indices, environments, boxes, spheres, cylinders, grounds = (
-            np.ctypeslib.ndpointer(dtype=dtype, flags="C_CONTIGUOUS")
-            for dtype in (np.float32, np.uint32, ENVIRONMENT, BOX, SPHERE, CYLINDER, GROUND)
-        )
-        lib.ik_solve.argtypes = [
-            ct.c_uint32,
-            ct.c_uint32,
-            ct.c_uint32,
-            ct.c_uint32,
-            ct.c_uint32,
-            ct.c_float,
-            ct.c_float,
-            ct.c_float,
-            floats,
-            floats,
-            indices,
-            environments,
-            ct.c_size_t,
-            boxes,
-            ct.c_size_t,
-            spheres,
-            ct.c_size_t,
-            cylinders,
-            ct.c_size_t,
-            grounds,
-            floats,
-            indices,
-        ]
-        lib.ik_solve.restype = ct.c_char_p
-        return lib
 
 
 def _float_array(values: npt.ArrayLike, name: str) -> npt.NDArray[np.float32]:

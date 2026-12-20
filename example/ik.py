@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main() -> None:
     robot = ROOT / "assets/panda"
     backend = detect_backend()
-    solver = build_ik(
+    compiled = build_ik(
         robot / "panda.urdf",
         robot / "collision.yaml",
         ROOT / "artifacts/ik-example" / backend,
@@ -29,10 +29,11 @@ def main() -> None:
         sdf.Box(center=(0.4, -0.3, 0.3), size=(0.2, 0.2, 0.6)),
     ]
     rng = np.random.default_rng(42)
-    initial = rng.uniform(solver.lower, solver.upper, (128, len(solver.joint_names)))
-    solutions = solver.solve(targets, initial, obstacles, [0, 0], max_solutions=8)
+    initial = rng.uniform(compiled.lower, compiled.upper, (128, len(compiled.joint_names)))
+    with compiled.solver(obstacles) as solver:
+        solutions = solver.solve(targets, initial, [0, 0], max_solutions=8)
 
-    print(" ".join(solver.joint_names))
+    print(" ".join(compiled.joint_names))
     for i, q in enumerate(solutions):
         print(f"Target {i} — {len(q)} solutions")
         print(np.round(q, 4))

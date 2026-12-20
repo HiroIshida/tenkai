@@ -2,7 +2,6 @@
 
 import ctypes as ct
 import json
-import shutil
 import subprocess
 import sys
 from collections.abc import Set
@@ -28,27 +27,9 @@ from tenkai.compiler import ControlJoint, ModelMetadata
 from tenkai.modeling import KinematicModel, read_config
 from tenkai.rrt import BuildInfo, ResolutionNorm, sampling_space
 
-FIXTURES = Path(__file__).with_name("fixtures")
-
 
 @pytest.fixture(scope="module")
-def binding(tmp_path_factory: pytest.TempPathFactory) -> RRTBuild:
-    compiler = shutil.which("c++")
-    if compiler is None:
-        pytest.skip("binding tests require a C++ compiler")
-    library = tmp_path_factory.mktemp("binding") / "binding.so"
-    subprocess.run(
-        [
-            compiler,
-            "-std=c++14",
-            "-shared",
-            "-fPIC",
-            str(FIXTURES / "rrt_binding_stub.cpp"),
-            "-o",
-            str(library),
-        ],
-        check=True,
-    )
+def binding(binding_library: Path) -> RRTBuild:
     model = ModelMetadata(
         input_joint_names=["x", "y", "z"],
         control_joints=[
@@ -64,7 +45,7 @@ def binding(tmp_path_factory: pytest.TempPathFactory) -> RRTBuild:
         ground=False,
     )
     info = BuildInfo(nvcc="CPU ABI fixture", compile_command=[], max_registers=None)
-    return RRTBuild(library, model, info)
+    return RRTBuild(binding_library, model, info)
 
 
 def test_binding_round_trip_and_lifetime(binding: RRTBuild) -> None:

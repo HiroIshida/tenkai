@@ -4,8 +4,6 @@ import ctypes as ct
 from _ctypes import CFuncPtr
 from dataclasses import dataclass, field
 from pathlib import Path
-from types import TracebackType
-from typing import Any, Self
 
 import numpy as np
 import numpy.typing as npt
@@ -13,8 +11,8 @@ import numpy.typing as npt
 from tenkai.build import Backend, BuildInfo, CompileOptions
 from tenkai.compiler import ModelMetadata, compile_model
 from tenkai.cuda import Options
-from tenkai.layout import BOX, CYLINDER, ENVIRONMENT, GROUND, SPHERE
-from tenkai.sdf import Geometry, SceneData, pack_geometry
+from tenkai.scene import DeviceScene, load_scene_library, pointer_to
+from tenkai.sdf import Geometry, pack_geometry
 from tenkai.validation import check_count, unsigned_array
 
 
@@ -58,20 +56,15 @@ def build_collision(
     return CollisionBuild(compiled.library, model, compiled.toolchain, timings, compiled.cache_hit)
 
 
-class CollisionChecker:
+class CollisionChecker(DeviceScene):
     """Own a batch of environments on the GPU. Use as a context manager or call close()."""
 
     def __init__(self, library: str | Path, model: ModelMetadata, geometry: Geometry) -> None:
-        scene = self._load_scene(library, model, geometry)
-        self._bind(
-            self.library.collision_check,
-            self.library.collision_destroy,
-            self.library.collision_error,
-        )
-        create = self.library.collision_create_scene
-        create.argtypes = [*SCENE_ARGUMENTS, ct.POINTER(ct.c_void_p)]
-        create.restype = ct.c_int
-        self.check(create(*scene_arguments(scene), ct.byref(self.handle)))
+        scene = pack_geometry(geometry, ground=model["ground"])
+        library_handle = load_scene_library(library)
+        self.fk_dof = len(model["input_joint_names"])
+        self._bind_query(library_handle.collision_check)
+        super().__init__(library_handle, scene)
 
     def collisions(
         self, configurations: npt.ArrayLike, environment_ids: npt.ArrayLike | None = None
@@ -107,20 +100,8 @@ class CollisionChecker:
 
         return flags
 
-    def _load_scene(
-        self, library: str | Path, model: ModelMetadata, geometry: Geometry
-    ) -> SceneData:
-        scene = pack_geometry(geometry, ground=model["ground"])
-        self.environment_count = len(scene.environments)
-        self.fk_dof = len(model["input_joint_names"])
-        self.handle = ct.c_void_p()
-        self.library = ct.CDLL(str(Path(library).resolve()))
-        return scene
-
-    def _bind(self, query: CFuncPtr, destroy: CFuncPtr, error: CFuncPtr) -> None:
+    def _bind_query(self, query: CFuncPtr) -> None:
         self._query = query
-        self._destroy = destroy
-        self._error = error
         query.argtypes = [
             ct.c_void_p,
             pointer_to(np.float64),
@@ -129,63 +110,3 @@ class CollisionChecker:
             pointer_to(np.uint8),
         ]
         query.restype = ct.c_int
-        destroy.argtypes = [ct.c_void_p]
-        destroy.restype = None
-        error.argtypes = []
-        error.restype = ct.c_char_p
-
-    def check(self, status: int) -> None:
-        if status:
-            raise RuntimeError(self._error().decode())
-
-    def _require_open(self) -> None:
-        if not self.handle.value:
-            raise RuntimeError(f"{type(self).__name__} is closed")
-
-    def close(self) -> None:
-        if self.handle.value:
-            self._destroy(self.handle)
-            self.handle = ct.c_void_p()
-
-    def __enter__(self) -> Self:
-        self._require_open()
-        return self
-
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc_value: BaseException | None,
-        traceback: TracebackType | None,
-    ) -> None:
-        self.close()
-
-
-def pointer_to(dtype: npt.DTypeLike) -> type[Any]:
-    return np.ctypeslib.ndpointer(dtype=dtype, flags="C_CONTIGUOUS")
-
-
-SCENE_ARGUMENTS: list[type[Any]] = [
-    ct.c_uint32,
-    pointer_to(ENVIRONMENT),
-    pointer_to(BOX),
-    ct.c_uint32,
-    pointer_to(SPHERE),
-    ct.c_uint32,
-    pointer_to(CYLINDER),
-    ct.c_uint32,
-    pointer_to(GROUND),
-]
-
-
-def scene_arguments(scene: SceneData) -> tuple[object, ...]:
-    return (
-        len(scene.environments),
-        scene.environments,
-        scene.boxes,
-        len(scene.boxes),
-        scene.spheres,
-        len(scene.spheres),
-        scene.cylinders,
-        len(scene.cylinders),
-        scene.grounds,
-    )

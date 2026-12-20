@@ -4,13 +4,14 @@ import ctypes as ct
 import math
 import os
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 from helpers import FakeCompiler, evaluate, execute
 
-from tenkai import IKSolver, KinematicModel, Options, build_ik, sdf
+from tenkai import IKBuild, KinematicModel, Options, build_ik, sdf
 from tenkai.build import Backend
 from tenkai.compiler import control_joints
 from tenkai.dag import InverseSqrt, Optimization
@@ -91,8 +92,9 @@ def test_ik_step_matches_damped_least_squares(mode: Optimization, q: list[float]
 
 
 @pytest.fixture
-def generated(tmp_path: Path, fake_compiler: FakeCompiler) -> IKSolver:
-    return build_ik(CHAIN, CONFIG, tmp_path, link="tool", options=Options(ground=False))
+def compiled_ik(tmp_path: Path, fake_compiler: FakeCompiler, binding_library: Path) -> IKBuild:
+    compiled = build_ik(CHAIN, CONFIG, tmp_path, link="tool", options=Options(ground=False))
+    return replace(compiled, library=binding_library)
 
 
 def test_generated_solver_on_host(tmp_path: Path) -> None:
@@ -135,31 +137,67 @@ def test_generated_solver_on_host(tmp_path: Path) -> None:
     assert np.all(q <= [joint["upper"] for joint in joints])
 
 
-def test_ik_input_validation(generated: IKSolver) -> None:
+def test_ik_solver_owns_and_reuses_one_scene(compiled_ik: IKBuild) -> None:
+    native = ct.CDLL(str(compiled_ik.library))
+    assert native.live_scenes() == 0
+    targets = [[0, 0, 0, 0, 0, 0, 1]] * 2
+    seeds = [[0.25, 0.5]]
+    with compiled_ik.solver([[], []]) as solver:
+        assert native.live_scenes() == 1
+        first, second = solver.solve(targets, seeds, [0, 1])
+        np.testing.assert_array_equal(first, seeds)
+        assert second.shape == (0, 2)
+        with compiled_ik.solver([]) as other:
+            assert native.live_scenes() == 2
+            with pytest.raises(ValueError, match="environment ID"):
+                other.solve(targets, seeds, [0, 1])
+        assert native.live_scenes() == 1
+        first, second = solver.solve(targets, seeds, [1, 0])
+        assert first.shape == (0, 2)
+        np.testing.assert_array_equal(second, seeds)
+    solver.close()
+    assert native.live_scenes() == 0
+    with pytest.raises(RuntimeError, match="closed"):
+        solver.solve(targets, seeds, [0, 1])
+    with pytest.raises(RuntimeError, match="closed"):
+        solver.__enter__()
+
+
+def test_ik_scene_validation_and_cleanup(compiled_ik: IKBuild) -> None:
+    with pytest.raises(ValueError, match="Ground"):
+        compiled_ik.solver([sdf.Ground()])
+    with pytest.raises(ValueError, match="user exception"):
+        with compiled_ik.solver([]):
+            raise ValueError("user exception")
+    assert ct.CDLL(str(compiled_ik.library)).live_scenes() == 0
+
+
+def test_ik_input_validation(compiled_ik: IKBuild) -> None:
     targets = [[0, 0, 0, 0, 0, 0, 1]]
     seeds = [[[0, 0]]]
-    with pytest.raises(ValueError, match="quaternions"):
-        generated.solve([[0] * 7], seeds, [], [0])
-    with pytest.raises(ValueError, match="shape"):
-        generated.solve(targets, [[0, 0, 0]], [], [0])
-    with pytest.raises(ValueError, match="seed count"):
-        generated.solve(targets, np.empty((1, 0, 2)), [], [0])
-    with pytest.raises(ValueError, match="finite"):
-        generated.solve(targets, [[[0, math.nan]]], [], [0])
-    with pytest.raises(ValueError, match="joint limits"):
-        generated.solve(targets, [[[0, 2]]], [], [0])
-    with pytest.raises(ValueError, match="environment ID"):
-        generated.solve(targets, seeds, [], [1])
-    with pytest.raises(ValueError, match="rotation_tolerance"):
-        generated.solve(targets, seeds, [], [0], rotation_tolerance=4)
-    with pytest.raises(ValueError, match="iterations"):
-        generated.solve(targets, seeds, [], [0], iterations=0)
+    with compiled_ik.solver([]) as solver:
+        with pytest.raises(ValueError, match="quaternions"):
+            solver.solve([[0] * 7], seeds, [0])
+        with pytest.raises(ValueError, match="shape"):
+            solver.solve(targets, [[0, 0, 0]], [0])
+        with pytest.raises(ValueError, match="seed count"):
+            solver.solve(targets, np.empty((1, 0, 2)), [0])
+        with pytest.raises(ValueError, match="finite"):
+            solver.solve(targets, [[[0, math.nan]]], [0])
+        with pytest.raises(ValueError, match="joint limits"):
+            solver.solve(targets, [[[0, 2]]], [0])
+        with pytest.raises(ValueError, match="environment ID"):
+            solver.solve(targets, seeds, [1])
+        with pytest.raises(ValueError, match="rotation_tolerance"):
+            solver.solve(targets, seeds, [0], rotation_tolerance=4)
+        with pytest.raises(ValueError, match="iterations"):
+            solver.solve(targets, seeds, [0], iterations=0)
 
 
 @pytest.mark.gpu_compile
 def test_compile_ik(tmp_path: Path, gpu_backend: Backend, gpu_arch: str) -> None:
-    solver = build_ik(CHAIN, CONFIG, tmp_path, link="tool", backend=gpu_backend, arch=gpu_arch)
-    assert solver.library.is_file()
+    compiled = build_ik(CHAIN, CONFIG, tmp_path, link="tool", backend=gpu_backend, arch=gpu_arch)
+    assert compiled.library.is_file()
 
 
 @pytest.mark.gpu
@@ -174,7 +212,7 @@ collision_spheres:
   slide_link: {spheres: [[0, 0, 0, 0.1]]}
 self_collision_pairs: [[base, slide_link]]
 """)
-    solver = build_ik(
+    compiled = build_ik(
         CHAIN,
         config,
         tmp_path,
@@ -193,13 +231,18 @@ self_collision_pairs: [[base, slide_link]]
     initial[:, 34, 0] = 1
     initial[:, 66, 0] = 0.5
     obstacle = sdf.Sphere(center=(7, 0, 0), radius=0.1)
-    free, blocked, unreachable = solver.solve(targets, initial[0], [[], [obstacle]], [0, 1, 0])
-    np.testing.assert_allclose(free[:, 0], [0, 1, 0.5])
-    np.testing.assert_allclose(blocked[:, 0], [0, 0.5])
-    np.testing.assert_allclose(free[:, 1:], 0, atol=1e-6)
-    assert unreachable.shape == (0, 3)
-    initial[1, :, 0] = -0.5
-    separated = solver.solve(targets[:2], initial[:2], [], [0, 0], min_distance=0.3)
+    geometry = sdf.MaskedGeometry([obstacle], np.array([[False], [True]]))
+    with compiled.solver(geometry) as solver:
+        geometry.active[:] = False
+        free, blocked, unreachable = solver.solve(targets, initial[0], [0, 1, 0])
+        np.testing.assert_allclose(free[:, 0], [0, 1, 0.5])
+        np.testing.assert_allclose(blocked[:, 0], [0, 0.5])
+        np.testing.assert_allclose(free[:, 1:], 0, atol=1e-6)
+        assert unreachable.shape == (0, 3)
+        initial[1, :, 0] = -0.5
+        separated = solver.solve(targets[:2], initial[:2], [0, 0], min_distance=0.3)
+        (again,) = solver.solve(targets[:1], initial[0], [1])
+        np.testing.assert_array_equal(again, blocked)
     np.testing.assert_allclose(separated[0][:, 0], [0, 1])
     np.testing.assert_allclose(separated[1][:, 0], [-0.5])
 
@@ -222,17 +265,20 @@ def test_multistart_ik(
 ) -> None:
     root = ROOT / "assets" / robot
     urdf = root / f"{robot}.urdf"
-    solver = build_ik(
+    compiled = build_ik(
         urdf, root / "collision.yaml", tmp_path, link=link, backend=gpu_backend, arch=gpu_arch
     )
     kin = KinematicModel.from_urdf(urdf.read_text())
-    controls = [kin.joint_names.index(name) for name in solver.joint_names]
+    controls = [kin.joint_names.index(name) for name in compiled.joint_names]
     target = fk(kin, link, controls, np.array(reference))
-    seeds = np.random.default_rng(0).uniform(solver.lower, solver.upper, (1, 128, len(controls)))
-    (solutions,) = solver.solve([target], seeds, [sdf.Ground()], [0], max_solutions=4)
+    seeds = np.random.default_rng(0).uniform(
+        compiled.lower, compiled.upper, (1, 128, len(controls))
+    )
+    with compiled.solver([sdf.Ground()]) as solver:
+        (solutions,) = solver.solve([target], seeds, [0], max_solutions=4)
     assert solutions.shape == (4, len(controls))
-    assert (solutions >= solver.lower.astype("f")).all()
-    assert (solutions <= solver.upper.astype("f")).all()
+    assert (solutions >= compiled.lower.astype("f")).all()
+    assert (solutions <= compiled.upper.astype("f")).all()
     for q in solutions:
         actual = fk(kin, link, controls, q)
         assert np.linalg.norm(actual[:3] - target[:3]) < 1e-3
