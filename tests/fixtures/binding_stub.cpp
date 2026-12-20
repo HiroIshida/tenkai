@@ -1,4 +1,4 @@
-// A CPU-only C ABI fixture for array marshalling and planner lifetime tests.
+// A CPU-only C ABI fixture for array marshalling and scene lifetime tests.
 #include <algorithm>
 #include <cstdint>
 #include <vector>
@@ -134,4 +134,16 @@ extern "C" int rrt_check(void* handle, const double* configurations, const uint3
                         uint32_t count, unsigned char* output) {
     return collision_check(&static_cast<Context*>(handle)->environments, configurations,
                            ids, count, output);
+}
+
+extern "C" int ik_solve(const uint32_t* environments, uint32_t batch, uint32_t,
+                        uint32_t stride, uint32_t, uint32_t limit, float, float, float,
+                        const float*, const float* initial, const uint32_t* ids,
+                        float* output, uint32_t* counts) {
+    for (uint32_t i = 0; i < batch; ++i) {
+        if (ids[i] >= *environments) return -1;
+        counts[i] = ids[i] == 0 ? 1 : 0;
+        std::copy_n(initial + i * stride * 2, 2, output + i * limit * 2);
+    }
+    return 0;
 }

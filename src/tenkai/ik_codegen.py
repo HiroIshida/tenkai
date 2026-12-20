@@ -1,7 +1,14 @@
 """Specialize pose IK to a target link and the planner's control joint order."""
 
 from tenkai.compiler import ControlJoint
-from tenkai.cuda import DagEmitter, Options, generate_collision_function, number, template
+from tenkai.cuda import (
+    DagEmitter,
+    Options,
+    generate_collision_function,
+    number,
+    scene_sources,
+    template,
+)
 from tenkai.dag import Constant, Dag, Input, InverseSqrt, Sign, Target
 from tenkai.ids import JointId, NodeId
 from tenkai.layout import SCENE_STRUCTS, cpp_layout_asserts
@@ -52,7 +59,7 @@ def ik_sources(
         "bindings.cu": template(
             "ik/bindings.cu", (("LAYOUT_ASSERTS", cpp_layout_asserts(SCENE_STRUCTS)),)
         ),
-        "device_buffer.cuh": template("device_buffer.cuh"),
+        **scene_sources("kernels.cuh"),
         "collision.cuh": generate_collision_function(kin, spheres, options, rules=rules),
     }
 

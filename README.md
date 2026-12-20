@@ -52,9 +52,17 @@ Pass the URDF, collision YAML, build directory and target `link` to `build_ik`.
 The solver takes root-relative targets in `[x, y, z, qx, qy, qz, qw]` order.
 
 ```python
-initial = rng.uniform(solver.lower, solver.upper, (128, len(solver.joint_names)))
-solutions = solver.solve(targets, initial, environments, environment_ids, max_solutions=8)
+from tenkai import build_ik
+
+compiled = build_ik(urdf, spheres, output, link="panda_grasptarget")
+initial = rng.uniform(compiled.lower, compiled.upper, (128, len(compiled.joint_names)))
+with compiled.solver(environments) as solver:
+    solutions = solver.solve(targets, initial, environment_ids, max_solutions=8)
 ```
+
+The solver keeps the environments on the GPU across calls to `solve`. Pass one
+environment ID per target. Create another solver from the same build to change
+the environments.
 
 Supply one set of initial configurations for the batch or one per target with shape
 `(targets, seeds, joints)`. The solver checks the final configurations for self and

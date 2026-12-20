@@ -541,12 +541,17 @@ def generate_collision_kernel(
     return source + collision_kernel(kin, spheres)
 
 
-def _collision_runtime(kin: KinematicModel, model_header: str) -> dict[str, str]:
+def scene_sources(model_header: str) -> dict[str, str]:
     return {
         "device_buffer.cuh": template("device_buffer.cuh"),
-        "collision/bindings.cuh": template(
-            "collision/bindings.cuh", [("FK_DOF", len(kin.joints)), ("MODEL_HEADER", model_header)]
-        ),
+        "scene.cuh": template("scene.cuh", [("MODEL_HEADER", model_header)]),
+    }
+
+
+def _collision_runtime(kin: KinematicModel, model_header: str) -> dict[str, str]:
+    return {
+        **scene_sources(model_header),
+        "collision/bindings.cuh": template("collision/bindings.cuh", [("FK_DOF", len(kin.joints))]),
     }
 
 
