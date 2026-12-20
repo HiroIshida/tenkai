@@ -9,13 +9,13 @@ from tempfile import TemporaryDirectory
 from typing import Literal, TypedDict
 
 from tenkai.build import Compilation, CompileOptions, compile_library
-from tenkai.codegen.emitter import Options, generate_centers_kernel, generate_fk_kernel
-from tenkai.cuda import (
+from tenkai.codegen.collision import (
     collision_bindings,
     generate_collision_function,
     generate_collision_kernel,
-    generate_rrt_sources,
 )
+from tenkai.codegen.emitter import Options, generate_centers_kernel, generate_fk_kernel
+from tenkai.cuda import generate_rrt_sources
 from tenkai.dag import Optimization
 from tenkai.modeling import KinematicModel, read_config
 from tenkai.modeling.resolved import ControlJoint as ControlJoint
