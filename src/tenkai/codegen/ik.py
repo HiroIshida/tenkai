@@ -6,24 +6,13 @@ from tenkai.dag import Constant, Dag, Input, InverseSqrt, Sign, Target
 from tenkai.ids import JointId, NodeId
 from tenkai.layout import SCENE_STRUCTS, cpp_layout_asserts
 from tenkai.modeling import KinematicModel
-from tenkai.modeling.collision import CollisionConfig
-from tenkai.modeling.resolved import ControlJoint
+from tenkai.modeling.resolved import ResolvedModel
 from tenkai.modeling.transform import cross
 
 
-def ik_sources(
-    kin: KinematicModel,
-    link: str,
-    joints: list[ControlJoint],
-    config: CollisionConfig,
-    options: Options,
-) -> dict[str, str]:
-    controls = [JointId(joint["index"]) for joint in joints]
-    if not controls or len(set(controls)) != len(controls):
-        raise ValueError("IK requires nonempty, distinct control_joint_names")
-    if link not in kin.link_names:
-        raise ValueError(f"unknown IK target link: {link}")
-
+def ik_sources(model: ResolvedModel, link: str, options: Options) -> dict[str, str]:
+    kin = model.kin
+    controls = model.control_indices
     n = len(controls)
     dag, outputs = step_expressions(kin, link, controls)
     dag, outputs = dag.optimize(outputs, options.optimization)
@@ -32,14 +21,12 @@ def ik_sources(
         emitter = DagEmitter("ik", dag, n, values, options)
         return emitter.body("q", lambda i, value: f"  {name}[{i}] = v{value};\n")
 
-    spheres = config.resolve(kin)
-    rules = config.resolve_rules(kin, spheres)
     replacements: list[tuple[str, str | int]] = [
         ("DIMENSION", n),
         ("FK_DOF", len(kin.joints)),
         ("CONTROLS", ", ".join(map(str, controls))),
-        ("LOWER", ", ".join(number(joint["lower"]) + "f" for joint in joints)),
-        ("UPPER", ", ".join(number(joint["upper"]) + "f" for joint in joints)),
+        ("LOWER", ", ".join(number(joint["lower"]) + "f" for joint in model.controls)),
+        ("UPPER", ", ".join(number(joint["upper"]) + "f" for joint in model.controls)),
         (
             "CONTINUOUS",
             ", ".join(str(kin.joints[i].kind == "continuous").lower() for i in controls),
@@ -54,7 +41,9 @@ def ik_sources(
             "ik/bindings.cu", (("LAYOUT_ASSERTS", cpp_layout_asserts(SCENE_STRUCTS)),)
         ),
         **scene_sources("kernels.cuh"),
-        "collision.cuh": generate_collision_function(kin, spheres, options, rules=rules),
+        "collision.cuh": generate_collision_function(
+            kin, model.spheres, options, rules=model.rules
+        ),
     }
 
 

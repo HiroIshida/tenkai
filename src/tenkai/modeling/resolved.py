@@ -1,8 +1,11 @@
-"""Resolve joint names and sampling bounds against the kinematic model."""
+"""Resolve collision geometry and control joints against a kinematic model."""
 
 import math
-from typing import TypedDict
+from dataclasses import dataclass
+from typing import Self, TypedDict
 
+from tenkai.ids import JointId
+from tenkai.modeling.collision import CollisionConfig, SelfCollisionRules, Sphere
 from tenkai.modeling.model import KinematicModel
 
 
@@ -11,6 +14,45 @@ class ControlJoint(TypedDict):
     index: int
     lower: float
     upper: float
+
+
+@dataclass
+class ResolvedModel:
+    kin: KinematicModel
+    spheres: list[Sphere]
+    rules: SelfCollisionRules
+    controls: list[ControlJoint]
+
+    @classmethod
+    def from_config(
+        cls,
+        kin: KinematicModel,
+        config: CollisionConfig,
+        controls: list[ControlJoint] | None = None,
+    ) -> Self:
+        spheres = config.resolve(kin)
+        rules = config.resolve_rules(kin, spheres)
+        if controls is None:
+            controls = control_joints(kin, config.control_joint_names)
+        return cls(kin, spheres, rules, controls)
+
+    @classmethod
+    def for_ik(
+        cls,
+        kin: KinematicModel,
+        config: CollisionConfig,
+        controls: list[ControlJoint],
+        link: str,
+    ) -> Self:
+        if not controls or len({joint["index"] for joint in controls}) != len(controls):
+            raise ValueError("IK requires nonempty, distinct control_joint_names")
+        if link not in kin.link_names:
+            raise ValueError(f"unknown IK target link: {link}")
+        return cls.from_config(kin, config, controls)
+
+    @property
+    def control_indices(self) -> list[JointId]:
+        return [JointId(joint["index"]) for joint in self.controls]
 
 
 def control_joints(kin: KinematicModel, names: list[str]) -> list[ControlJoint]:
