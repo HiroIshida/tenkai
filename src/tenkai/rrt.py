@@ -12,11 +12,11 @@ import numpy.typing as npt
 
 from tenkai.build import Backend, CompileOptions
 from tenkai.build import BuildInfo as BuildInfo
-from tenkai.collision import CollisionBuild, CollisionChecker
+from tenkai.collision import ModelBuild, bind_collision_query, check_collisions
 from tenkai.compiler import ControlJoint, ModelMetadata, compile_model
 from tenkai.cuda import Options
 from tenkai.layout import RRT_CONFIG, RRT_RESULT, pack_struct
-from tenkai.scene import SCENE_ARGUMENTS, pointer_to, scene_arguments
+from tenkai.scene import SCENE_ARGUMENTS, DeviceScene, pointer_to, scene_arguments
 from tenkai.sdf import Geometry, SpecializationType, pack_geometry
 from tenkai.shortcut import ShortcutConfig, native_shortcut
 from tenkai.validation import check_count, control_bounds, unsigned_array
@@ -95,7 +95,7 @@ class RRTResult(TypedDict):
     path_length: int
 
 
-class RRTBuild(CollisionBuild):
+class RRTBuild(ModelBuild):
     def planner(
         self,
         geometry: Geometry,
@@ -197,6 +197,7 @@ def sampling_space(
 
 def _configure_library(library: ct.CDLL) -> None:
     floats, ids, seeds = (pointer_to(t) for t in (np.float64, np.uint32, np.uint64))
+    bind_collision_query(library.rrt_check)
     library.rrt_destroy.argtypes = [ct.c_void_p]
     library.rrt_destroy.restype = None
     library.rrt_error.argtypes = []
@@ -248,7 +249,7 @@ def _configure_library(library: ct.CDLL) -> None:
     library.rrt_paths.restype = ct.c_int
 
 
-class Planner(CollisionChecker):
+class Planner(DeviceScene):
     """A reusable batch of planning problems with owned GPU search and scene buffers.
 
     Supply collision objects for one environment, a list of environments,
@@ -271,7 +272,6 @@ class Planner(CollisionChecker):
         if batch_size is not None:
             check_count(batch_size, "batch_size")
         scene = pack_geometry(geometry, ground=model["ground"])
-        self.environment_count = len(scene.environments)
         self.fk_dof = len(model["input_joint_names"])
 
         self.problem_count = problem_count
@@ -285,14 +285,10 @@ class Planner(CollisionChecker):
             model["control_joints"], resolution, resolution_norm
         )
 
-        self.library = ct.CDLL(str(Path(library).resolve()))
-        _configure_library(self.library)
-        self._bind_query(self.library.rrt_check)
-        self.handle = ct.c_void_p()
-        self._destroy = self.library.rrt_destroy
-        self._error = self.library.rrt_error
-
-        status = self.library.rrtc_create_scene(
+        lib = ct.CDLL(str(Path(library).resolve()))
+        _configure_library(lib)
+        super().__init__(lib, scene, destroy=lib.rrt_destroy, error=lib.rrt_error)
+        status = lib.rrtc_create_scene(
             pack_struct(RRT_CONFIG, **asdict(config)),
             problem_count,
             min(problem_count, batch_size or problem_count),
@@ -304,6 +300,17 @@ class Planner(CollisionChecker):
             ct.byref(self.handle),
         )
         self.check(status)
+
+    def collisions(
+        self, configurations: npt.ArrayLike, environment_ids: npt.ArrayLike | None = None
+    ) -> npt.NDArray[np.uint8]:
+        """Check full FK configurations against the planner's existing environments.
+
+        Omit environment IDs to check every environment and configuration pair.
+        """
+        return check_collisions(
+            self, self.library.rrt_check, self.fk_dof, configurations, environment_ids
+        )
 
     def solve(
         self,

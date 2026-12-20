@@ -1,6 +1,7 @@
 """Native bindings and lifetime of GPU environments."""
 
 import ctypes as ct
+from _ctypes import CFuncPtr
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
@@ -13,13 +14,20 @@ from tenkai.sdf import SceneData
 
 
 class DeviceScene:
-    def __init__(self, library: ct.CDLL, scene: SceneData) -> None:
+    """Own the native handle for one batch of GPU environments."""
+
+    def __init__(
+        self, library: ct.CDLL, scene: SceneData, *, destroy: CFuncPtr, error: CFuncPtr
+    ) -> None:
         self.library = library
         self.environment_count = len(scene.environments)
         self.handle = ct.c_void_p()
-        self._destroy = library.collision_destroy
-        self._error = library.collision_error
-        self.check(library.collision_create_scene(*scene_arguments(scene), ct.byref(self.handle)))
+        self._destroy = destroy
+        self._error = error
+
+    def _upload(self, scene: SceneData) -> None:
+        create = self.library.collision_create_scene
+        self.check(create(*scene_arguments(scene), ct.byref(self.handle)))
 
     def check(self, status: int) -> None:
         if status:
