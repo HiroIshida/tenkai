@@ -15,7 +15,7 @@ from tenkai.codegen.collision import (
     generate_collision_kernel,
 )
 from tenkai.codegen.emitter import Options, generate_centers_kernel, generate_fk_kernel
-from tenkai.cuda import generate_rrt_sources
+from tenkai.codegen.rrt import generate_rrt_sources
 from tenkai.dag import Optimization
 from tenkai.modeling import KinematicModel, read_config
 from tenkai.modeling.resolved import ControlJoint as ControlJoint
