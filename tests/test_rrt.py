@@ -110,6 +110,21 @@ def test_checker_owns_a_scene_without_creating_a_planner(binding: RRTBuild) -> N
         checker.collisions(q)
 
 
+def test_planner_reuses_its_own_scene_across_checker_lifetimes(binding: RRTBuild) -> None:
+    native = ct.CDLL(str(binding.library))
+    q = [[0, 0, 0.5]]
+    with binding.planner([[], []]) as planner:
+        np.testing.assert_array_equal(planner.collisions(q), [[0], [1]])
+        assert native.live_scenes() == 0
+        with binding.checker([]) as checker:
+            assert native.live_scenes() == 1
+            np.testing.assert_array_equal(checker.collisions(q), [[0]])
+            with pytest.raises(ValueError, match="environment ID"):
+                checker.collisions(q, [1])
+        assert native.live_scenes() == 0
+        np.testing.assert_array_equal(planner.collisions(q, [1]), [1])
+
+
 def test_context_closes_on_exception(binding: RRTBuild) -> None:
     with pytest.raises(ValueError, match="user exception"):
         with binding.planner([]):

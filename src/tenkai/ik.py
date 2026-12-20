@@ -97,7 +97,9 @@ class IKSolver(DeviceScene):
         self.joint_names = build.joint_names
         self.lower = build.lower
         self.upper = build.upper
-        super().__init__(build._native, scene)
+        lib = build._native
+        super().__init__(lib, scene, destroy=lib.collision_destroy, error=lib.collision_error)
+        self._upload(scene)
 
     def solve(
         self,
