@@ -125,7 +125,7 @@ def solve(robot: Panda, case: int) -> Plan | None:
         config[[i, place[j], target[k]]],
         paths,
     )
-    return plan if valid(robot, plan) else None
+    return plan if valid(robot, plan, objects=[*objects, places[j]]) else None
 
 
 def postures(ik: IKSolver, poses: Floats, yaw: Floats, q: Floats) -> tuple[Floats, Mask]:

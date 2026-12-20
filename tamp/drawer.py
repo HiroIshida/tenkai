@@ -6,7 +6,7 @@ from scipy.spatial.transform import Rotation  # type: ignore[import-untyped]
 from tamp import rearrange, scenes
 from tamp.panda import HOME, Floats, Panda, World, cylinder, dense, first, tcp
 from tamp.plan import Drawer, Plan
-from tamp.rearrange import RRT, SHORTCUT, distance
+from tamp.rearrange import RRT, SHORTCUT, distances
 from tenkai import RRTBuild, sdf
 
 
@@ -83,8 +83,8 @@ def pull(robot: Panda, start: Floats) -> Floats:
         scenes.drawer_room(x, False) + [cylinder(u + x - scenes.FRONT, v) for u, v in start]
         for x in pos
     ]
-    with robot.free.planner(environments) as pl:
-        blocked = pl.collisions(
+    with robot.free.checker(environments) as checker:
+        blocked = checker.collisions(
             traj.reshape(-1, 7), np.tile(np.arange(len(pos)), len(traj))
         ).reshape(traj.shape[:2])
     traj = traj[~blocked.any(axis=1)]
@@ -136,17 +136,16 @@ def serve(
     samples = src[:, None] + np.linspace(0, 1, 16)[None, :, None] * (dst - src)[:, None]
     tilt = np.rad2deg(np.arccos(np.clip(-tcp(samples.reshape(-1, 7))[:, 2, 0], -1, 1)))
     starts = np.cumsum([0] + [16 * (len(p) - 1) for p in pieces[:-1]])
-    cost = np.array(
-        [distance(paths[i]) * 2 + distance(ret[i]) for i in feasible]
-    ) + 0.45 * np.maximum.reduceat(tilt, starts)
-    for i in np.asarray(feasible)[cost.argsort()]:
-        with robot.carry.planner([*robot.low, *objects[1:]]) as planner:
-            qs = dense(drop[i, 1:])
-            if planner.collisions(qs, np.zeros(len(qs), int)).any():
+    cost = distances(pieces) * 2 + distances([ret[i] for i in feasible])
+    cost += 0.45 * np.maximum.reduceat(tilt, starts)
+    with (
+        robot.carry.checker([*robot.low, *objects[1:]]) as carry,
+        robot.free.checker([*robot.base, *objects]) as free,
+    ):
+        for i in np.asarray(feasible)[cost.argsort()]:
+            if carry.collisions(dense(drop[i, 1:])).any():
                 continue
-        with robot.free.planner([*robot.base, *objects]) as planner:
-            qs = dense(drop[i, :2])
-            if planner.collisions(qs, np.zeros(len(qs), int)).any():
+            if free.collisions(dense(drop[i, :2])).any():
                 continue
-        return paths[i], drop[i], ret[i]
+            return paths[i], drop[i], ret[i]
     return None
