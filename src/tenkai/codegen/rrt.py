@@ -14,7 +14,13 @@ from tenkai.codegen.emitter import Options, template
 from tenkai.dag import Trig
 from tenkai.ids import JointId, NodeId
 from tenkai.layout import cpp_layout_asserts
-from tenkai.modeling import KinematicModel, SelfCollisionRules, Sphere, collision_expressions
+from tenkai.modeling import (
+    CollisionDag,
+    KinematicModel,
+    SelfCollisionRules,
+    Sphere,
+    collision_expressions,
+)
 from tenkai.sdf import SpecializationType, geometry_type_mask
 
 
@@ -28,27 +34,33 @@ def generate_rrt_sources(
     specialize_types: Set[SpecializationType] | None = None,
 ) -> dict[str, str]:
     """Return relative paths and source text for a model-specific native planner."""
-    if not controls:
-        raise ValueError("RRT requires at least one controlled joint")
-    if any(not 0 <= i < len(kin.joints) for i in controls):
-        raise ValueError("RRT control index exceeds FK joint count")
-    if len(set(controls)) != len(controls):
-        raise ValueError("duplicate RRT control index")
-
+    check_rrt_controls(kin, controls)
     geometry = collision_expressions(kin, spheres, options.optimization, rules)
-    dependent = geometry.dag.depends_on_inputs([JointId(index) for index in controls])
+    return rrt_sources(
+        kin, geometry, [JointId(i) for i in controls], options, geometry_type_mask(specialize_types)
+    )
+
+
+def rrt_sources(
+    kin: KinematicModel,
+    geometry: CollisionDag,
+    controls: Sequence[JointId],
+    options: Options,
+    type_mask: int,
+) -> dict[str, str]:
+    dependent = geometry.dag.depends_on_inputs(controls)
     moving = [
         index
         for index, center in enumerate(geometry.centers)
         if any(dependent[node] for node in center)
     ]
 
-    def collision_sources(cached_inputs: tuple[NodeId, ...]) -> str:
+    def collision_functions(cached_inputs: tuple[NodeId, ...]) -> str:
         leaves = CollisionLeaves(geometry, cached_inputs)
         functions = collision_function(
             "tenkai_collision_one",
             geometry,
-            range(len(spheres)),
+            range(len(geometry.spheres)),
             leaves,
             options,
             "__noinline__",
@@ -69,13 +81,13 @@ def generate_rrt_sources(
     replacements: list[tuple[str, str | int]] = [
         ("HAS_GROUND", str(options.ground).lower()),
         ("LAYOUT_ASSERTS", cpp_layout_asserts()),
-        ("RRT_TYPES", geometry_type_mask(specialize_types)),
+        ("RRT_TYPES", type_mask),
         ("DIMENSION", len(controls)),
         ("FK_DOF", len(kin.joints)),
         ("CONTROLS", ", ".join(map(str, controls))),
-        ("COLLISION_FUNCTIONS", collision_sources(())),
-        ("CACHED_COLLISION_FUNCTIONS", collision_sources(trigonometry)),
-        ("COLLISION_KERNEL", collision_kernel(kin, spheres)),
+        ("COLLISION_FUNCTIONS", collision_functions(())),
+        ("CACHED_COLLISION_FUNCTIONS", collision_functions(trigonometry)),
+        ("COLLISION_KERNEL", collision_kernel(kin, geometry.spheres)),
     ]
 
     files = collision_runtime(kin, "rrt/generated_model.cuh")
@@ -86,3 +98,12 @@ def generate_rrt_sources(
         output_name = f"collision/{name}.cuh"
         files[output_name] = template(output_name, replacements)
     return files
+
+
+def check_rrt_controls(kin: KinematicModel, controls: Sequence[int]) -> None:
+    if not controls:
+        raise ValueError("RRT requires at least one controlled joint")
+    if any(not 0 <= i < len(kin.joints) for i in controls):
+        raise ValueError("RRT control index exceeds FK joint count")
+    if len(set(controls)) != len(controls):
+        raise ValueError("duplicate RRT control index")
