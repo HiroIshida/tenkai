@@ -1,7 +1,6 @@
 """Compile a robot model into CUDA source files."""
 
 import json
-import math
 import time
 from collections.abc import Set
 from dataclasses import dataclass
@@ -21,16 +20,11 @@ from tenkai.cuda import (
 )
 from tenkai.dag import Optimization
 from tenkai.modeling import KinematicModel, read_config
+from tenkai.modeling.resolved import ControlJoint as ControlJoint
+from tenkai.modeling.resolved import control_joints as control_joints
 from tenkai.sdf import SpecializationType, geometry_type_mask
 
 type Target = Literal["collision", "rrt"]
-
-
-class ControlJoint(TypedDict):
-    name: str
-    index: int
-    lower: float
-    upper: float
 
 
 class ModelMetadata(TypedDict):
@@ -90,27 +84,6 @@ def compile_model(
         "total": time.perf_counter() - begin,
     }
     return compiled, generation.model, timings
-
-
-def control_joints(kin: KinematicModel, names: list[str]) -> list[ControlJoint]:
-    bounds: list[ControlJoint] = []
-    joint_indices = {joint.name: index for index, joint in enumerate(kin.joints)}
-    for name in names:
-        if name not in joint_indices:
-            raise ValueError("control is not a movable joint: " + name)
-
-        index = joint_indices[name]
-        joint = kin.joints[index]
-        if joint.kind == "continuous":
-            lower, upper = -math.tau, math.tau
-        else:
-            lower, upper = joint.lower, joint.upper
-        if not math.isfinite(lower) or not math.isfinite(upper) or lower >= upper:
-            raise ValueError("invalid sampling bounds for " + name)
-
-        bounds.append(ControlJoint(name=name, index=index, lower=lower, upper=upper))
-
-    return bounds
 
 
 def generate(

@@ -11,10 +11,10 @@ import numpy as np
 import numpy.typing as npt
 
 from tenkai.build import Backend, CompileOptions, compile_library
-from tenkai.compiler import control_joints
 from tenkai.cuda import Options
 from tenkai.ik_codegen import ik_sources
 from tenkai.modeling import KinematicModel, read_config
+from tenkai.modeling.resolved import control_joints
 from tenkai.scene import DeviceScene, load_scene_library, pointer_to
 from tenkai.sdf import Geometry, pack_geometry
 from tenkai.validation import check_count, control_bounds, unsigned_array

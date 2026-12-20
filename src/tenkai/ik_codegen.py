@@ -1,6 +1,5 @@
 """Specialize pose IK to a target link and the planner's control joint order."""
 
-from tenkai.compiler import ControlJoint
 from tenkai.cuda import (
     DagEmitter,
     Options,
@@ -14,6 +13,7 @@ from tenkai.ids import JointId, NodeId
 from tenkai.layout import SCENE_STRUCTS, cpp_layout_asserts
 from tenkai.modeling import KinematicModel
 from tenkai.modeling.collision import CollisionConfig
+from tenkai.modeling.resolved import ControlJoint
 from tenkai.modeling.transform import cross
 
 

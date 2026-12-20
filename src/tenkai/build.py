@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Literal, NotRequired, TypedDict
 
-from tenkai.cuda import TEMPLATES
+from tenkai._paths import TEMPLATES
 
 logger = logging.getLogger(__name__)
 
