@@ -13,8 +13,8 @@ import numpy.typing as npt
 from tenkai.build import Backend, CompileOptions, compile_library
 from tenkai.codegen.emitter import Options
 from tenkai.codegen.ik import ik_sources
-from tenkai.modeling import KinematicModel, read_config
-from tenkai.modeling.resolved import control_joints
+from tenkai.compiler import read_inputs, write_sources
+from tenkai.modeling.resolved import ResolvedModel, control_joints
 from tenkai.scene import DeviceScene, load_scene_library, pointer_to
 from tenkai.sdf import Geometry, pack_geometry
 from tenkai.validation import check_count, control_bounds, unsigned_array
@@ -32,15 +32,14 @@ def build_ik(
     cache: bool = True,
 ) -> "IKBuild":
     """Compile a solver for the root-relative pose of link, with the planner's joint order."""
-    kin = KinematicModel.from_urdf(Path(urdf).read_text())
-    config = read_config(Path(spheres).read_text())
-    joints = control_joints(kin, config.control_joint_names)
-    lower, upper, _ = control_bounds(joints)
-    sources = ik_sources(kin, link, joints, config, options)
+    kin, config, _ = read_inputs(Path(urdf), Path(spheres))
+    controls = control_joints(kin, config.control_joint_names)
+    lower, upper, _ = control_bounds(controls)
+    model = ResolvedModel.for_ik(kin, config, controls, link)
+    sources = ik_sources(model, link, options)
     with TemporaryDirectory(prefix="tenkai-ik-") as temporary:
         directory = Path(temporary)
-        for name, source in sources.items():
-            (directory / name).write_text(source)
+        write_sources(directory, sources)
         compiled = compile_library(
             directory,
             "bindings.cu",
@@ -48,9 +47,8 @@ def build_ik(
             options=CompileOptions(backend=backend, arch=arch),
             cache=cache,
         )
-    return IKBuild(
-        compiled.library, tuple(config.control_joint_names), lower, upper, options.ground
-    )
+    names = tuple(joint["name"] for joint in controls)
+    return IKBuild(compiled.library, names, lower, upper, options.ground)
 
 
 @dataclass(frozen=True)
