@@ -5,7 +5,7 @@ from collections.abc import Sequence
 import numpy as np
 import numpy.typing as npt
 
-from tenkai.compiler import ControlJoint
+from tenkai.modeling.resolved import ControlJoint
 
 
 def check_count(value: int, name: str, minimum: int = 1) -> None:

@@ -3,9 +3,9 @@
 from collections.abc import Callable, Iterator, Sequence, Set
 from contextlib import contextmanager
 from dataclasses import dataclass
-from pathlib import Path
 from typing import assert_never
 
+from tenkai._paths import TEMPLATES as TEMPLATES
 from tenkai.dag import (
     Binary,
     BinaryOp,
@@ -31,8 +31,6 @@ from tenkai.modeling import (
 )
 from tenkai.scheduling import Evaluate, Store, schedule
 from tenkai.sdf import SpecializationType, geometry_type_mask
-
-TEMPLATES = Path(__file__).with_name("templates")
 
 
 @dataclass(frozen=True)
