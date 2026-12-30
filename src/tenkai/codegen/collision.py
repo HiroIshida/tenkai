@@ -1,9 +1,8 @@
 """Generate standalone and warp-cooperative collision checks for a robot."""
 
 from collections.abc import Iterator, Sequence
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from dataclasses import dataclass
-from itertools import batched
 
 from tenkai.codegen.emitter import Options, node_expression, number, template
 from tenkai.dag import Constant, Input, dependencies
@@ -221,33 +220,20 @@ class CollisionLeaves:
     ) -> str:
         name = f"tenkai_leaf_self_{first}_{second}"
         if name not in self.parameters:
-            # Eight pairs give the scheduler independent distances between early exits.
             tests = "".join(
-                self.self_tile(rows, columns) for rows in batched(a, 2) for columns in batched(b, 4)
+                f"    {{ const tenkai_f32::Sphere self_sphere = {{{self.center(i)}, "
+                f"{self.radius(i)}}};\n"
+                + "".join(
+                    f"    collision |= tenkai_f32::intersects(self_sphere, {self.center(j)}, "
+                    f"{self.radius(j)});\n"
+                    for j in b
+                )
+                + "    if (collision) return true;\n    }\n"
+                for i in a
             )
             # Recomputing poses inside the leaf keeps them out of the caller.
             self.define(name, [*a, *b], "", tests, set(self.cached_inputs))
         return self.call(name, [], body)
-
-    def self_tile(self, rows: Sequence[int], columns: Sequence[int]) -> str:
-        # Key on the two radii so their sum is still rounded in device FP32.
-        by_radii: dict[tuple[str, str], list[str]] = {}
-        for j in columns:
-            for i in rows:
-                radius_a, radius_b = sorted((self.radius(i), self.radius(j)))
-                distance = f"tenkai_f32::squared_distance({self.center(j)}, {self.center(i)})"
-                by_radii.setdefault((radius_a, radius_b), []).append(distance)
-
-        tests = []
-        for (radius_a, radius_b), distances in by_radii.items():
-            while len(distances) > 1:
-                distances = [
-                    f"fminf({pair[0]}, {pair[1]})" if len(pair) == 2 else pair[0]
-                    for pair in batched(distances, 2)
-                ]
-            limit = f"tenkai_f32::squared_sum_of_radii({radius_a}, {radius_b})"
-            tests.append(f"    collision |= {distances[0]} <= {limit};\n")
-        return "".join(tests) + "    if (collision) return true;\n"
 
     def center(self, sphere: int) -> str:
         return point_expression(self.geometry.centers[sphere])
@@ -359,24 +345,14 @@ def link_collision_body(
         if link not in geometry.rules.self_only_links:
             links.setdefault(link, []).append(index)
 
-    for group in batched(links, 2 if mode == WARP else 1):
+    for link, indices in links.items():
+        bound = geometry.bounds.get(link)
         with body.block("    {\n"):
-            broad_tests: list[str] = []
-            gates: dict[int, str] = {}
-            for link in group:
-                bound = geometry.bounds.get(link)
-                if bound is None:
-                    continue
-                enclosing = "enclosing" if len(group) == 1 else f"enclosing_{link}"
+            if bound is not None:
                 body.lines.append(
-                    f"    const tenkai_f32::Sphere {enclosing} = {{{body.point(bound.center)}, "
+                    f"    const tenkai_f32::Sphere enclosing = {{{body.point(bound.center)}, "
                     f"{number(bound.sphere.radius)}f}};\n"
                 )
-                test = f"tenkai_f32::may_intersect(obstacle, {enclosing})"
-                if len(group) == 2:
-                    broad_tests.append(f"    const bool near_{link} = {test};\n")
-                    test = f"near_{link}"
-                gates[link] = f"    if ({test}) {{\n"
 
             for primitive, field in (
                 ("Box", "boxes"),
@@ -406,22 +382,18 @@ def link_collision_body(
                         f"    const tenkai_f32::{primitive}& obstacle = "
                         f"scene.{field}[{index_expression}];\n"
                     )
-                    body.lines.extend(broad_tests)
-                    # Separate branches let the compiler defer the second test past the first leaf.
-                    pair_guard = (
-                        body.block(f"    if (near_{group[0]} | near_{group[1]}) {{\n")
-                        if len(broad_tests) == 2
-                        else nullcontext()
+                    gate = (
+                        "    if (tenkai_f32::may_intersect(obstacle, enclosing)) {\n"
+                        if bound is not None
+                        else "    {\n"
                     )
-                    with pair_guard:
-                        for link in group:
-                            with body.block(gates.get(link, "    {\n")):
-                                for batch in batched(links[link], options.sphere_batch_size):
-                                    body.lines.append(leaves.obstacle(primitive, batch, body))
-                                    body.lines.append(mode.lane_exit)
+                    with body.block(gate):
+                        for start in range(0, len(indices), options.sphere_batch_size):
+                            batch = indices[start : start + options.sphere_batch_size]
+                            body.lines.append(leaves.obstacle(primitive, batch, body))
+                            body.lines.append(mode.lane_exit)
             # All obstacle traversals rejoin before voting with the caller's mask.
-            for _ in group:
-                body.vote(mode)
+            body.vote(mode)
 
 
 def point_expression(nodes: Sequence[NodeId]) -> str:

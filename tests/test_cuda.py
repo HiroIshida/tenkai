@@ -55,12 +55,7 @@ def chain_sources(directory: Path, options: Options) -> None:
     )
 
 
-def planner_source(
-    directory: Path,
-    options: Options,
-    controls: tuple[int, ...] = (1, 0),
-    extra_spheres: tuple[Sphere, ...] = (),
-) -> None:
+def planner_source(directory: Path, options: Options, controls: tuple[int, ...] = (1, 0)) -> None:
     robot = '<robot name="cartesian"><link name="root"/>'
     parent = "root"
     for name, axis in [("x", "1 0 0"), ("y", "0 1 0"), ("z", "0 0 1")]:
@@ -69,7 +64,7 @@ def planner_source(
         parent = name
     robot += "</robot>"
     kin = KinematicModel.from_urdf(robot)
-    spheres = [Sphere(3, (0, 0, 0), 0.05), Sphere(3, (0, 0, 0.025), 0.025), *extra_spheres]
+    spheres = [Sphere(3, (0, 0, 0), 0.05), Sphere(3, (0, 0, 0.025), 0.025)]
     write_sources(directory, generate_rrt_sources(kin, spheres, controls, options))
 
 
@@ -131,11 +126,7 @@ def self_collision_sources(directory: Path, options: Options, members: int, cont
         robot += f'<parent link="{parent}"/><child link="{name}"/><axis xyz="{axis}"/></joint>'
         parent = name
     kin = KinematicModel.from_urdf(robot + "</robot>")
-    spheres = [
-        Sphere(link, (0, i * 0.5, 0), 0.375 if link == 0 and i == 1 else 0.125)
-        for link in (0, 3)
-        for i in range(members)
-    ]
+    spheres = [Sphere(link, (0, i * 0.5, 0), 0.125) for link in (0, 3) for i in range(members)]
     rules = SelfCollisionRules(((0, 3),), (0,))
     source = generate_collision_kernel(kin, spheres, options, rules=rules)
     (directory / "collision.cuh").write_text(source)
@@ -148,7 +139,7 @@ def self_collision_sources(directory: Path, options: Options, members: int, cont
 
 
 @pytest.mark.parametrize("optimization", ["none", "basic", "algebraic"])
-@pytest.mark.parametrize("members", [1, 2, 5, 12])
+@pytest.mark.parametrize("members", [1, 2, 12])
 def test_self_collision_on_host(tmp_path: Path, optimization: Optimization, members: int) -> None:
     options = Options(optimization=optimization, ground=False)
     self_collision_sources(tmp_path, options, members, 3)
@@ -173,7 +164,7 @@ def test_self_collision_on_host(tmp_path: Path, optimization: Optimization, memb
 
 @pytest.mark.gpu
 @pytest.mark.parametrize("controls", [1, 3])
-@pytest.mark.parametrize("members", [1, 2, 5, 12])
+@pytest.mark.parametrize("members", [1, 2, 12])
 def test_self_collision_on_gpu(
     tmp_path: Path,
     controls: int,
@@ -347,16 +338,7 @@ def test_planner_on_gpu(tmp_path: Path, gpu_backend: Backend, gpu_arch: str) -> 
 def test_cooperative_planning_on_gpu(
     tmp_path: Path, gpu_backend: Backend, gpu_arch: str, sphere_batch_size: int, ground: bool
 ) -> None:
-    planner_source(
-        tmp_path,
-        Options(sphere_batch_size=sphere_batch_size, ground=ground),
-        (2, 0, 1),
-        (
-            Sphere(1, (3, 0, 0.35), 0.05),
-            Sphere(1, (3.025, 0, 0.35), 0.025),
-            Sphere(2, (6, 0, 0.35), 0.05),
-        ),
-    )
+    planner_source(tmp_path, Options(sphere_batch_size=sphere_batch_size, ground=ground), (2, 0, 1))
     run_planner_fixture(tmp_path, gpu_backend, gpu_arch, "rrtc_cooperative.cu")
 
 

@@ -130,16 +130,11 @@ __device__ inline bool intersects(const Box& box, Vec3 point, Scalar radius) {
          squared_radius;
 }
 
-__device__ inline Scalar squared_sum_of_radii(Scalar first_radius,
-                                              Scalar second_radius) {
-  const Scalar sum = first_radius + second_radius;
-  return sum * sum;
-}
-
 __device__ inline bool intersects(const Sphere& sphere,
                                   Vec3 point,
                                   Scalar radius) {
-  const Scalar squared_radius = squared_sum_of_radii(sphere.radius, radius);
+  const Scalar sum = sphere.radius + radius;
+  const Scalar squared_radius = sum * sum;
   return squared_distance(point, sphere.position) <= squared_radius;
 }
 
