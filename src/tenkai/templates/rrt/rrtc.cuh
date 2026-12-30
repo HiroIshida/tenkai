@@ -176,7 +176,11 @@ __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
 
     const uint32_t unscanned =
         result.node_count - (connecting ? candidate.nearest.scanned : 0);
+#if defined(__gfx1201__)
+    const uint32_t width = unscanned < 2 ? 1 : 32;
+#else
     const uint32_t width = unscanned < 32 ? 1 : 32;
+#endif
     if (lane < width) {
       rrt_extend(candidate, nodes, result.node_count, space, config.step_size,
                  trees, tree, connecting ? &candidate.nearest : nullptr, width);

@@ -281,7 +281,7 @@ __global__ void check_warp_nearest(m::RrtSpace space) {
                     __syncwarp();
                     uint32_t scanned = 0;
                     for (uint32_t snapshot : {2u, 2u, 31u, 32u, 64u, 65u, 96u, 128u, 160u, capacity}) {
-                        const uint32_t width = snapshot - (cached ? scanned : 0) < 32 ? 1 : 32;
+                        const uint32_t width = snapshot - (cached ? scanned : 0) < 2 ? 1 : 32;
                         if (threadIdx.x == 0) {
                             candidate.q[0] = target;
                             candidate.q[1] = 0;
