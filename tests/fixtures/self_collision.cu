@@ -22,11 +22,12 @@ namespace m = tenkai_f32;
 
 __host__ __device__ bool expected_self(const float* q) {
     for (int a = 0; a < TEST_MEMBERS; ++a) {
+        const float radii = (a == 1 ? 0.375f : 0.125f) + 0.125f;
         for (int b = 0; b < TEST_MEMBERS; ++b) {
             const float dx = q[0];
             const float dy = (q[1] + b * 0.5f) - a * 0.5f;
             const float dz = q[2];
-            if (dx * dx + dy * dy + dz * dz <= 0.0625f) return true;
+            if (dx * dx + dy * dy + dz * dz <= radii * radii) return true;
         }
     }
     return false;
@@ -37,10 +38,11 @@ __device__ void check_predicates() {
     const m::Box box = {{{100,100,100}, {1,0,0,0,1,0,0,0,1}}, {1,1,1}};
     m::Sphere obstacle{{0,0,0}, 0.125f};
     const m::Scene scene{env, &box, &obstacle, nullptr, nullptr};
-    for (float x : {-1.0f, -0.25f, 0.0f, 0.2f, 0.25f, nextafterf(0.25f, 0.0f),
-                    nextafterf(0.25f, 1.0f), 1.0f}) {
-        for (float y : {0.0f, 0.25f, 0.5f, (TEST_MEMBERS - 1) * 0.5f,
-                        (TEST_MEMBERS - 1) * 0.5f + 0.25f}) {
+    const float span = (TEST_MEMBERS - 1) * 0.5f;
+    for (float x : {-1.0f, -0.25f, 0.0f, 0.2f, nextafterf(0.25f, 0.0f), 0.25f,
+                    nextafterf(0.25f, 1.0f), nextafterf(0.5f, 0.0f), 0.5f,
+                    nextafterf(0.5f, 1.0f), 1.0f}) {
+        for (float y : {0.0f, 0.25f, 0.5f, span, span + 0.25f, -span, 0.125f - span}) {
             const float q[] = {x, y, 0};
             const bool expected = expected_self(q);
             for (unsigned id : {0u, 1u}) {

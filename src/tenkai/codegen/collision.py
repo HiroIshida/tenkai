@@ -221,20 +221,33 @@ class CollisionLeaves:
     ) -> str:
         name = f"tenkai_leaf_self_{first}_{second}"
         if name not in self.parameters:
+            # Eight pairs give the scheduler independent distances between early exits.
             tests = "".join(
-                f"    {{ const tenkai_f32::Sphere self_sphere = {{{self.center(i)}, "
-                f"{self.radius(i)}}};\n"
-                + "".join(
-                    f"    collision |= tenkai_f32::intersects(self_sphere, {self.center(j)}, "
-                    f"{self.radius(j)});\n"
-                    for j in b
-                )
-                + "    if (collision) return true;\n    }\n"
-                for i in a
+                self.self_tile(rows, columns) for rows in batched(a, 2) for columns in batched(b, 4)
             )
             # Recomputing poses inside the leaf keeps them out of the caller.
             self.define(name, [*a, *b], "", tests, set(self.cached_inputs))
         return self.call(name, [], body)
+
+    def self_tile(self, rows: Sequence[int], columns: Sequence[int]) -> str:
+        # Key on the two radii so their sum is still rounded in device FP32.
+        by_radii: dict[tuple[str, str], list[str]] = {}
+        for j in columns:
+            for i in rows:
+                radius_a, radius_b = sorted((self.radius(i), self.radius(j)))
+                distance = f"tenkai_f32::squared_distance({self.center(j)}, {self.center(i)})"
+                by_radii.setdefault((radius_a, radius_b), []).append(distance)
+
+        tests = []
+        for (radius_a, radius_b), distances in by_radii.items():
+            while len(distances) > 1:
+                distances = [
+                    f"fminf({pair[0]}, {pair[1]})" if len(pair) == 2 else pair[0]
+                    for pair in batched(distances, 2)
+                ]
+            limit = f"tenkai_f32::squared_sum_of_radii({radius_a}, {radius_b})"
+            tests.append(f"    collision |= {distances[0]} <= {limit};\n")
+        return "".join(tests) + "    if (collision) return true;\n"
 
     def center(self, sphere: int) -> str:
         return point_expression(self.geometry.centers[sphere])

@@ -131,7 +131,11 @@ def self_collision_sources(directory: Path, options: Options, members: int, cont
         robot += f'<parent link="{parent}"/><child link="{name}"/><axis xyz="{axis}"/></joint>'
         parent = name
     kin = KinematicModel.from_urdf(robot + "</robot>")
-    spheres = [Sphere(link, (0, i * 0.5, 0), 0.125) for link in (0, 3) for i in range(members)]
+    spheres = [
+        Sphere(link, (0, i * 0.5, 0), 0.375 if link == 0 and i == 1 else 0.125)
+        for link in (0, 3)
+        for i in range(members)
+    ]
     rules = SelfCollisionRules(((0, 3),), (0,))
     source = generate_collision_kernel(kin, spheres, options, rules=rules)
     (directory / "collision.cuh").write_text(source)
@@ -144,7 +148,7 @@ def self_collision_sources(directory: Path, options: Options, members: int, cont
 
 
 @pytest.mark.parametrize("optimization", ["none", "basic", "algebraic"])
-@pytest.mark.parametrize("members", [1, 2, 12])
+@pytest.mark.parametrize("members", [1, 2, 5, 12])
 def test_self_collision_on_host(tmp_path: Path, optimization: Optimization, members: int) -> None:
     options = Options(optimization=optimization, ground=False)
     self_collision_sources(tmp_path, options, members, 3)
@@ -169,7 +173,7 @@ def test_self_collision_on_host(tmp_path: Path, optimization: Optimization, memb
 
 @pytest.mark.gpu
 @pytest.mark.parametrize("controls", [1, 3])
-@pytest.mark.parametrize("members", [1, 2, 12])
+@pytest.mark.parametrize("members", [1, 2, 5, 12])
 def test_self_collision_on_gpu(
     tmp_path: Path,
     controls: int,
