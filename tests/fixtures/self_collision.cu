@@ -33,6 +33,13 @@ __host__ __device__ bool expected_self(const float* q) {
 }
 
 __device__ void check_predicates() {
+#if defined(__gfx1201__)
+    const m::CenterBounds origin{{0,0,0}, {0,0,0}};
+    for (float gap : {1.0006f, 65520.f}) {
+        const m::CenterBounds other{{gap,0,0}, {gap,0,0}};
+        assert(m::near_blocks(origin, other, gap, 0));
+    }
+#endif
     const m::Environment env[] = {{}, {{0,1},{},{}}, {{},{0,1},{}}};
     const m::Box box = {{{100,100,100}, {1,0,0,0,1,0,0,0,1}}, {1,1,1}};
     m::Sphere obstacle{{0,0,0}, 0.125f};

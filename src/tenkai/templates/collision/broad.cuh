@@ -11,16 +11,18 @@
 
 namespace tenkai_f32 {
 #ifdef __HIPCC__
+constexpr int lattice_digits = 11;
+
 struct SphereKey {
-  unsigned short xyzw[4];
+  _Float16 xyzw[4];
   float bias;
   unsigned interval;
 };
 
-__host__ __device__ inline unsigned short lattice_bits(float value) {
-  uint32_t bits;
-  memcpy(&bits, &value, sizeof(bits));
-  return static_cast<unsigned short>(bits >> 16);
+__host__ __device__ inline unsigned height_interval(int z, int h) {
+  // Swapping the probe halves makes both high bits of the sum test h1+h2 >=
+  // |z1-z2|.
+  return unsigned(0x4000 + h + z) | (unsigned(0x4000 + h - z) << 16);
 }
 
 template <bool Projected>
@@ -31,23 +33,18 @@ __host__ __device__ inline SphereKey sphere_key(Sphere s,
               y = roundf(s.position.y * scale);
   const float z = roundf(s.position.z * scale);
   const float r = ceilf((s.radius * scale) * (1.f + 0x1p-8f)) + 1;
-  // BF16 represents these integers exactly. Each center moves by at most
-  // sqrt(3)/2 units; one added radius unit also covers FP32 predicate rounding.
+  // Each center moves by at most sqrt(3)/2 lattice units. Round radii outward.
   const float h =
       Projected ? ceilf((half_height * scale) * (1.f + 0x1p-8f)) + 1 : 0;
-  if (fabsf(x) <= 256 && fabsf(y) <= 256 && fabsf(z) <= 256 && r <= 256 &&
-      h <= 256) {
-    // Swapping the probe halves makes both high bits of the sum test h1+h2 >=
-    // |z1-z2|. Neither lane can carry into the next at these lattice bounds.
-    const unsigned interval = Projected ? (unsigned(16384 + int(h + z)) |
-                                           (unsigned(16384 + int(h - z)) << 16))
-                                        : 0;
-    return {{lattice_bits(x), lattice_bits(y),
-             lattice_bits(Projected ? 0.f : z), lattice_bits(r)},
-            x * x + y * y + (Projected ? 0.f : z * z) - r * r,
-            interval};
+  constexpr int limit = 1 << lattice_digits;
+  if (fabsf(x) <= limit && fabsf(y) <= limit && fabsf(z) <= limit &&
+      r <= limit && h <= limit) {
+    return {
+        {_Float16(x), _Float16(y), _Float16(Projected ? 0.f : z), _Float16(r)},
+        x * x + y * y + (Projected ? 0.f : z * z) - r * r,
+        Projected ? height_interval(int(z), int(h)) : 0};
   }
-  return {{}, -INFINITY, 0x48004800u};
+  return {{}, -INFINITY, height_interval(0, limit)};
 }
 
 struct Center {
@@ -114,13 +111,9 @@ __device__ inline float axis_gap(float alo, float ahi, float blo, float bhi) {
 }
 
 __device__ inline float lower_squared_norm(float x, float y, float z) {
-  using Bits = unsigned short __attribute__((ext_vector_type(2)));
-  using Pair = __bf16 __attribute__((ext_vector_type(2)));
-  // Dropping significand bits rounds both magnitudes toward zero.
-  Bits bits{static_cast<unsigned short>(__float_as_uint(x) >> 16),
-            static_cast<unsigned short>(__float_as_uint(y) >> 16)};
-  Pair xy = __builtin_bit_cast(Pair, bits);
-  return __builtin_amdgcn_fdot2_f32_bf16(xy, xy, z * z, false);
+  // Rounding the nonnegative gaps down preserves the separation lower bound.
+  const auto xy = __builtin_amdgcn_cvt_pkrtz(x, y);
+  return __builtin_amdgcn_fdot2(xy, xy, z * z, false);
 }
 
 __device__ inline bool near_blocks(CenterBounds a,

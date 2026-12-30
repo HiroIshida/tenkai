@@ -416,6 +416,38 @@ def test_cartesian_collision_grid_matches_indexed_pairs(
                 )
 
 
+@pytest.mark.gpu
+def test_grid_contacts_at_the_coordinate_limit(
+    tmp_path: Path, gpu_backend: Backend, gpu_arch: str
+) -> None:
+    urdf, spheres = robot_inputs(tmp_path)
+    center = 2047 / 1024
+    radius = 1 / 32
+    spheres.write_text(f"collision_spheres: {{tool: {{spheres: [[0, 0, {center}, {radius}]]}}}}")
+    model = build_collision(
+        urdf,
+        spheres,
+        tmp_path / "build",
+        options=Options(ground=False),
+        backend=gpu_backend,
+        arch=gpu_arch,
+    )
+    # The two tangencies put the probe just inside and just outside the representable grid.
+    edges = np.array([center - 2 * radius, center + 2 * radius], dtype=np.float32)
+    x = np.column_stack(
+        (np.nextafter(edges, np.float32(-np.inf)), edges, np.nextafter(edges, np.float32(np.inf)))
+    ).ravel()
+    q = np.column_stack((x, np.full_like(x, center)))
+    position = (center, center, center)
+    for shape in (sdf.Sphere(position, radius), sdf.Cylinder(position, radius, 2 * radius)):
+        with model.checker([[shape]] * 1024) as checker:
+            expected = checker.collisions(q, np.zeros(len(q), dtype=np.uint32))
+            np.testing.assert_array_equal(expected, [0, 1, 1, 1, 1, 0])
+            np.testing.assert_array_equal(
+                checker.collisions(np.tile(q, (86, 1))), np.tile(expected, (1024, 86))
+            )
+
+
 @pytest.fixture(scope="module")
 def compiled(
     tmp_path_factory: pytest.TempPathFactory,

@@ -289,7 +289,8 @@ struct DeviceScene {
     frexpf(extent, &exponent);
     // Keep squared distances at the edge of the integer lattice in normal FP32
     // range.
-    sphere_scale = ldexpf(1.f, int(fmaxf(-48.f, fminf(48.f, 8 - exponent))));
+    sphere_scale =
+        ldexpf(1.f, int(fmaxf(-48.f, fminf(48.f, lattice_digits - exponent))));
     if (environment_count >= 16) {
       std::vector<SphereKey> keys;
       const size_t count =

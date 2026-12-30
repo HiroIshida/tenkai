@@ -160,14 +160,14 @@ __device__ inline Decision classify(const Robot& pose,
   }
   return Clear;
 }
-using Fragment = short __attribute__((ext_vector_type(8)));
+using Fragment = _Float16 __attribute__((ext_vector_type(8)));
 using Sums = float __attribute__((ext_vector_type(8)));
 
 __device__ inline Fragment fragment(SphereKey key, unsigned lane) {
   Fragment f{};
   if (lane < 16)
     for (unsigned i = 0; i < 4; ++i)
-      f[i] = __builtin_bit_cast(short, key.xyzw[i]);
+      f[i] = key.xyzw[i];
   return f;
 }
 #endif
@@ -211,10 +211,10 @@ __global__ void evaluate(const Robot* poses,
     }
     for (unsigned link = 0; link < link_count; ++link) {
       const SphereKey b = pose.base_hit ? SphereKey{} : pose.keys[link];
-      const Sums dot = __builtin_amdgcn_wmma_f32_16x16x16_bf16_w32_gfx12(
+      const Sums dot = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(
           af, fragment(b, lane), Sums{});
-      // (|p|^2-r^2) + (|c|^2-s^2) - 2*(p.c+r*s) is exact in the integer
-      // lattice.
+      // Four integer products sum to at most 4*2048^2 = 2^24 in magnitude,
+      // so the dot is exact. Rounding a bias sum <= 2*dot cannot exceed it.
       for (unsigned i = 0; i < 8; ++i)
         if (!(biases[i] + b.bias > 2.f * dot[i]) &&
             (!Projected ||
