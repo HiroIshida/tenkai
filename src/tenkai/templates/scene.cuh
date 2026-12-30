@@ -23,7 +23,9 @@ int boundary(F operation) {
     return -1;
   }
 }
+}  // namespace
 
+namespace tenkai_f32 {
 template <typename T>
 struct HostArray {
   const T* data;
@@ -64,7 +66,10 @@ struct DeviceScene {
              cylinders.data(), grounds.data()};
   }
 };
-}  // namespace
+}  // namespace tenkai_f32
+
+using tenkai_f32::DeviceScene;
+using tenkai_f32::HostScene;
 
 extern "C" const char* collision_error() {
   return last_error.c_str();

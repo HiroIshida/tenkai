@@ -99,7 +99,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -204,7 +204,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -309,7 +309,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -414,7 +414,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -519,7 +519,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -624,7 +624,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -729,7 +729,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -834,7 +834,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -939,7 +939,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -997,7 +997,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1055,7 +1055,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1113,7 +1113,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1171,7 +1171,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1229,7 +1229,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1287,7 +1287,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1345,7 +1345,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1403,7 +1403,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1461,7 +1461,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1513,7 +1513,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1565,7 +1565,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1617,7 +1617,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1669,7 +1669,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1721,7 +1721,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1773,7 +1773,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1825,7 +1825,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1877,7 +1877,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1929,7 +1929,7 @@
       "rrt/rrtc.cuh": "96cfb91f0f920d8e05844a782fe36d094798063b61d388b513e9247e08d99131",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "1915ff7ba09734f23dcfa8efc9031745cf2ef956cc48b9c899b1c84cd6312c72"
+      "scene.cuh": "59cc93c31d3d826f735685dc631de7fb274ca1c816c291bfce1891801081c52f"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
