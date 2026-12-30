@@ -3,6 +3,7 @@
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
+from itertools import batched
 
 from tenkai.codegen.emitter import Options, node_expression, number, template
 from tenkai.dag import Constant, Input, dependencies
@@ -345,14 +346,24 @@ def link_collision_body(
         if link not in geometry.rules.self_only_links:
             links.setdefault(link, []).append(index)
 
-    for link, indices in links.items():
-        bound = geometry.bounds.get(link)
+    for group in batched(links, 2 if mode == WARP else 1):
         with body.block("    {\n"):
-            if bound is not None:
+            broad_tests: list[str] = []
+            gates: dict[int, str] = {}
+            for link in group:
+                bound = geometry.bounds.get(link)
+                if bound is None:
+                    continue
+                enclosing = "enclosing" if len(group) == 1 else f"enclosing_{link}"
                 body.lines.append(
-                    f"    const tenkai_f32::Sphere enclosing = {{{body.point(bound.center)}, "
+                    f"    const tenkai_f32::Sphere {enclosing} = {{{body.point(bound.center)}, "
                     f"{number(bound.sphere.radius)}f}};\n"
                 )
+                test = f"tenkai_f32::may_intersect(obstacle, {enclosing})"
+                if len(group) == 2:
+                    broad_tests.append(f"    const bool near_{link} = {test};\n")
+                    test = f"near_{link}"
+                gates[link] = f"    if ({test}) {{\n"
 
             for primitive, field in (
                 ("Box", "boxes"),
@@ -382,18 +393,16 @@ def link_collision_body(
                         f"    const tenkai_f32::{primitive}& obstacle = "
                         f"scene.{field}[{index_expression}];\n"
                     )
-                    gate = (
-                        "    if (tenkai_f32::may_intersect(obstacle, enclosing)) {\n"
-                        if bound is not None
-                        else "    {\n"
-                    )
-                    with body.block(gate):
-                        for start in range(0, len(indices), options.sphere_batch_size):
-                            batch = indices[start : start + options.sphere_batch_size]
-                            body.lines.append(leaves.obstacle(primitive, batch, body))
-                            body.lines.append(mode.lane_exit)
+                    # Expose both bounds to the scheduler before either narrow-phase call.
+                    body.lines.extend(broad_tests)
+                    for link in group:
+                        with body.block(gates.get(link, "    {\n")):
+                            for batch in batched(links[link], options.sphere_batch_size):
+                                body.lines.append(leaves.obstacle(primitive, batch, body))
+                                body.lines.append(mode.lane_exit)
             # All obstacle traversals rejoin before voting with the caller's mask.
-            body.vote(mode)
+            for _ in group:
+                body.vote(mode)
 
 
 def point_expression(nodes: Sequence[NodeId]) -> str:

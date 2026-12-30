@@ -55,7 +55,12 @@ def chain_sources(directory: Path, options: Options) -> None:
     )
 
 
-def planner_source(directory: Path, options: Options, controls: tuple[int, ...] = (1, 0)) -> None:
+def planner_source(
+    directory: Path,
+    options: Options,
+    controls: tuple[int, ...] = (1, 0),
+    extra_spheres: tuple[Sphere, ...] = (),
+) -> None:
     robot = '<robot name="cartesian"><link name="root"/>'
     parent = "root"
     for name, axis in [("x", "1 0 0"), ("y", "0 1 0"), ("z", "0 0 1")]:
@@ -64,7 +69,7 @@ def planner_source(directory: Path, options: Options, controls: tuple[int, ...] 
         parent = name
     robot += "</robot>"
     kin = KinematicModel.from_urdf(robot)
-    spheres = [Sphere(3, (0, 0, 0), 0.05), Sphere(3, (0, 0, 0.025), 0.025)]
+    spheres = [Sphere(3, (0, 0, 0), 0.05), Sphere(3, (0, 0, 0.025), 0.025), *extra_spheres]
     write_sources(directory, generate_rrt_sources(kin, spheres, controls, options))
 
 
@@ -338,7 +343,16 @@ def test_planner_on_gpu(tmp_path: Path, gpu_backend: Backend, gpu_arch: str) -> 
 def test_cooperative_planning_on_gpu(
     tmp_path: Path, gpu_backend: Backend, gpu_arch: str, sphere_batch_size: int, ground: bool
 ) -> None:
-    planner_source(tmp_path, Options(sphere_batch_size=sphere_batch_size, ground=ground), (2, 0, 1))
+    planner_source(
+        tmp_path,
+        Options(sphere_batch_size=sphere_batch_size, ground=ground),
+        (2, 0, 1),
+        (
+            Sphere(1, (3, 0, 0.35), 0.05),
+            Sphere(1, (3.025, 0, 0.35), 0.025),
+            Sphere(2, (6, 0, 0.35), 0.05),
+        ),
+    )
     run_planner_fixture(tmp_path, gpu_backend, gpu_arch, "rrtc_cooperative.cu")
 
 

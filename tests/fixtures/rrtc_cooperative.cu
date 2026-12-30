@@ -36,14 +36,16 @@ __global__ void check_cooperative_votes(m::Scene scene) {
     const unsigned lane = threadIdx.x;
     for (unsigned mask : {1u, 0x80000000u, 15u, 0xaaaaaaaau, 0xffffffffu}) {
         for (unsigned hit_lane : {0u, 15u, 31u, 32u}) {
-            const float q[3] = {lane == hit_lane || !(mask & (1u << lane)) ? 0.0f : -0.75f,
-                                0.0f, 0.35f};
-            bool hit = false;
-            if (mask & (1u << lane)) {
-                hit = tenkai_collision_moving<true>(q, scene, 0, mask);
+            for (float hit_x : {0.0f, -3.0f, -6.0f}) {
+                const float q[3] = {lane == hit_lane || !(mask & (1u << lane)) ? hit_x : -0.75f,
+                                    0.0f, 0.35f};
+                bool hit = false;
+                if (mask & (1u << lane)) {
+                    hit = tenkai_collision_moving<true>(q, scene, 0, mask);
+                }
+                const bool expected = hit_lane < 32 && (mask & (1u << hit_lane));
+                assert(bool(__any_sync(0xffffffffu, hit)) == expected);
             }
-            const bool expected = hit_lane < 32 && (mask & (1u << hit_lane));
-            assert(bool(__any_sync(0xffffffffu, hit)) == expected);
         }
         for (unsigned environment = 0; environment <= 8; ++environment) {
             const unsigned id = environment == 8 ? lane % 8 : environment;
