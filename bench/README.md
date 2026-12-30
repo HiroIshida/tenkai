@@ -40,7 +40,7 @@ on first use; its generator is in [#9](https://github.com/HiroIshida/tenkai/issu
 
 ```sh
 uv run --locked python bench/compare_rrtc.py --problem-set panda_dual_bars
-uv run --locked --extra bench python bench/vamp_rrtc.py --problem-set panda_dual_bars --solves 16384
+uv run --locked --extra bench python bench/vamp_rrtc.py --problem-set panda_dual_bars
 ```
 
 Solves one problem many times, each copy with its own seed. The problems are

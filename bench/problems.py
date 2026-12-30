@@ -102,8 +102,10 @@ class ProblemSet:
         seeds = problem_seed(np.arange(len(ids), dtype=np.uint32) if len(self.goals) == 1 else ids)
         return Batch(np.tile(self.start, (len(ids), 1)), self.goals[ids], ids, seeds)
 
-    def repeated(self, solves: int) -> "ProblemSet":
+    def repeated(self, solves: int | None) -> "ProblemSet":
         """Copy each problem so the batch holds `solves` solves in total."""
+        if solves is None:
+            solves = 16_384 if len(self.goals) == 1 else 1_048_576
         if solves % len(self.goals):
             raise ValueError(f"solves must be a multiple of the {len(self.goals)} problems")
         return replace(self, multiplier=solves // len(self.goals))

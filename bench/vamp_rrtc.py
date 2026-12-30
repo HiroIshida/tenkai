@@ -18,7 +18,7 @@ from tenkai.compiler import generate
 def main(
     problem_set: str = "fetch",
     problems: Path | None = None,
-    solves: int = 131_072,
+    solves: int | None = None,
     shuffle_seed: int = 42,
     repeats: int = 3,
     output: Path = Path("artifacts/vamp-bench"),
@@ -28,14 +28,14 @@ def main(
     Args:
         problem_set: Registered problem set (see problems.PROBLEM_SETS); releases are downloaded with gh.
         problems: Use this YAML instead of the registered set's download.
-        solves: Solves per batch, split evenly among the problems (1024 x 128 for fetch).
+        solves: Solves per batch (default 16,384 for a single problem, 1,048,576 for a set).
         shuffle_seed: Shuffle all copies once; repetitions replay the same order and seeds.
         repeats: Timed batches, following one warmup batch.
     """
     if problem_set not in PROBLEM_SETS:
         print(f"problem-set must be one of {sorted(PROBLEM_SETS)}", file=sys.stderr)
         raise SystemExit(2)
-    if repeats < 1 or not 0 < solves < 2**32 or shuffle_seed < 0:
+    if repeats < 1 or (solves is not None and not 0 < solves < 2**32) or shuffle_seed < 0:
         print(
             "repeats must be positive; solves must fit positive uint32; "
             "shuffle-seed must be nonnegative",
@@ -73,7 +73,7 @@ def main(
         "resolution": {"metric": "L2", "maximum_step": RESOLUTION},
         "vamp": timing,
         "timing": "Python API wall time per batch; builds/setup excluded. "
-        "Includes Halton sampler reset/skip and native planner creation per solve.",
+        "Includes Halton state restoration and native planner creation per solve.",
     }
     (output / "results.json").write_text(json.dumps(report, indent=2) + "\n")
     print(

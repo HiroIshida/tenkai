@@ -100,6 +100,12 @@ class VampPlanner:
         library.vamp_create.restype = ct.c_void_p
         library.vamp_destroy.argtypes = [ct.c_void_p]
         library.vamp_destroy.restype = None
+        library.vamp_prepare_seeds.argtypes = [
+            ct.c_void_p,
+            np.ctypeslib.ndpointer(dtype=np.uint64, ndim=1, flags="C_CONTIGUOUS"),
+            ct.c_size_t,
+        ]
+        library.vamp_prepare_seeds.restype = None
         library.vamp_add_environment.argtypes = [
             ct.c_void_p,
             FLOATS,
@@ -160,6 +166,9 @@ class VampPlanner:
         return output
 
     def batch_solve(self, batch: Batch) -> Callable[[], int]:
+        seeds = np.unique(batch.seeds)
+        self.library.vamp_prepare_seeds(self.handle, seeds, len(seeds))
+
         def solve() -> int:
             return sum(
                 self.solve(int(index), int(seed)) >= 2

@@ -1,6 +1,8 @@
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <unordered_map>
 
 #include <vamp/planning/rrtc.hh>
 #include <vamp/random/halton.hh>
@@ -20,10 +22,18 @@ using Robot = ScaledRobot<VAMP_ROBOT_TYPE>;
 constexpr auto rake = vamp::FloatVectorWidth;
 using Environment = vamp::collision::Environment<vamp::FloatVector<rake>>;
 using Path = vamp::planning::Path<Robot>;
+using Halton = vamp::rng::Halton<Robot>;
+
+// Copying the entire sampler would also copy its unused distribution engine.
+struct HaltonState {
+  Robot::Configuration b, n, d;
+  std::size_t iterations;
+};
 
 struct Planner {
   std::vector<Environment> environments;
   vamp::planning::RRTCSettings settings;
+  std::unordered_map<std::uint64_t, HaltonState> halton_states;
   Path path;
 };
 
@@ -51,6 +61,21 @@ Planner* vamp_create(const float* lower,
 
 void vamp_destroy(Planner* planner) {
   delete planner;
+}
+
+void vamp_prepare_seeds(Planner* planner,
+                        const std::uint64_t* sorted_seeds,
+                        std::size_t count) {
+  Halton rng;
+  std::uint64_t offset = 0;
+  planner->halton_states.reserve(count);
+  for (std::size_t i = 0; i < count; ++i) {
+    const auto seed = sorted_seeds[i];
+    for (; offset < seed; ++offset)
+      rng.next();
+    planner->halton_states.emplace(
+        seed, HaltonState{rng.b, rng.n, rng.d, rng.iterations});
+  }
 }
 
 void vamp_add_environment(Planner* planner,
@@ -106,9 +131,17 @@ std::uint32_t vamp_solve(Planner* planner,
   if (!vamp_valid(planner, environment, start) ||
       !vamp_valid(planner, environment, goal))
     return 0;
-  auto rng = std::make_shared<vamp::rng::Halton<Robot>>();
-  for (std::uint64_t i = 0; i < seed; ++i)
-    rng->next();
+  auto rng = std::make_shared<Halton>();
+  const auto state = planner->halton_states.find(seed);
+  if (state == planner->halton_states.end()) {
+    for (std::uint64_t i = 0; i < seed; ++i)
+      rng->next();
+  } else {
+    rng->b = state->second.b;
+    rng->n = state->second.n;
+    rng->d = state->second.d;
+    rng->iterations = state->second.iterations;
+  }
   auto result = vamp::planning::RRTC<Robot, rake, VAMP_MOTION_DENSITY>::solve(
       configuration(start), configuration(goal),
       planner->environments[environment], planner->settings, rng);

@@ -127,6 +127,16 @@ def test_shuffle_preserves_problem_inputs_and_seeds(compare: ModuleType) -> None
     np.testing.assert_array_equal(batch.ids, ids)
 
 
+@pytest.mark.parametrize(("problem_count", "copies"), [(1, 16_384), (1024, 1024)])
+def test_default_copies_per_problem(
+    monkeypatch: pytest.MonkeyPatch, problem_count: int, copies: int
+) -> None:
+    monkeypatch.syspath_prepend(str(ROOT / "bench"))
+    problems = importlib.import_module("problems")
+    cases = problems.ProblemSet(START, np.tile(START, (problem_count, 1)), [[]] * problem_count, 1)
+    assert cases.repeated(None).multiplier == copies
+
+
 @dataclass
 class VampAdapter:
     module: ModuleType
@@ -205,6 +215,30 @@ def test_vamp_replays_seeded_solves(vamp_adapter: VampAdapter) -> None:
             sentinel = np.full(path.size + 1, np.nan, dtype=np.float32)
             vamp_adapter.library.vamp_path(planner.handle, sentinel)
             assert np.isnan(sentinel[-1])
+
+
+@pytest.mark.parametrize(
+    ("vamp_adapter", "problem"),
+    [("fetch", "fetch_table"), ("panda", "panda_dual_bars")],
+    indirect=["vamp_adapter"],
+)
+def test_prepared_halton_offsets_match_sequential_skip(
+    vamp_adapter: VampAdapter, problem: str
+) -> None:
+    problems = importlib.import_module("problems")
+    cases = problems.load_problems(problems.PROBLEM_SETS[problem].path, vamp_adapter.model, 5)
+    batch = cases.batch()
+    # VAMP rotates Halton bases after one million samples.
+    batch.seeds[:] = [1_000_001, 0, 42, 1_000_000, 42]
+    with vamp_adapter.module.planner(vamp_adapter.library, vamp_adapter.model, cases) as planner:
+        expected = {
+            seed: planner.path(planner.solve(0, seed)) for seed in np.unique(batch.seeds).tolist()
+        }
+        assert all(len(path) > 2 for path in expected.values())
+        solve = planner.batch_solve(batch)
+        assert solve() == solve() == len(batch)
+        for seed, path in expected.items():
+            np.testing.assert_array_equal(planner.path(planner.solve(0, seed)), path)
 
 
 @pytest.mark.parametrize("vamp_adapter", ["fetch", "panda"], indirect=True)

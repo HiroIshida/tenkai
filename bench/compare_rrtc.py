@@ -31,7 +31,7 @@ def main(
     problems: Path | None = None,
     urdf: Path | None = None,
     spheres: Path | None = None,
-    solves: int = 1_048_576,
+    solves: int | None = None,
     batch_size: int = 8192,
     shuffle_seed: int = 42,
     repeats: int = 3,
@@ -46,7 +46,7 @@ def main(
         problems: Use this YAML instead of the registered set's download.
         urdf: Robot model; defaults to the registered set's.
         spheres: Collision spheres; defaults to the registered set's.
-        solves: Solves per batch, split evenly among the problems (1024 x 1024 for fetch).
+        solves: Solves per batch (default 16,384 for a single problem, 1,048,576 for a set).
         batch_size: Maximum concurrent GPU searches; completed workers take the next problem.
         shuffle_seed: Shuffle all copies once; repetitions replay the same order and seeds.
         repeats: Timed batches, following one warmup batch.
@@ -54,7 +54,12 @@ def main(
     if problem_set not in PROBLEM_SETS:
         print(f"problem-set must be one of {sorted(PROBLEM_SETS)}", file=sys.stderr)
         raise SystemExit(2)
-    if repeats < 1 or not 0 < solves < 2**32 or not 0 < batch_size < 2**32 or shuffle_seed < 0:
+    if (
+        repeats < 1
+        or (solves is not None and not 0 < solves < 2**32)
+        or not 0 < batch_size < 2**32
+        or shuffle_seed < 0
+    ):
         print(
             "repeats must be positive; solves and batch-size must fit positive uint32; "
             "shuffle-seed must be nonnegative",
