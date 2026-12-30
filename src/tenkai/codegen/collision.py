@@ -1,7 +1,7 @@
 """Generate standalone and warp-cooperative collision checks for a robot."""
 
 from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from itertools import batched
 
@@ -393,13 +393,19 @@ def link_collision_body(
                         f"    const tenkai_f32::{primitive}& obstacle = "
                         f"scene.{field}[{index_expression}];\n"
                     )
-                    # Expose both bounds to the scheduler before either narrow-phase call.
                     body.lines.extend(broad_tests)
-                    for link in group:
-                        with body.block(gates.get(link, "    {\n")):
-                            for batch in batched(links[link], options.sphere_batch_size):
-                                body.lines.append(leaves.obstacle(primitive, batch, body))
-                                body.lines.append(mode.lane_exit)
+                    # Separate branches let the compiler defer the second test past the first leaf.
+                    pair_guard = (
+                        body.block(f"    if (near_{group[0]} | near_{group[1]}) {{\n")
+                        if len(broad_tests) == 2
+                        else nullcontext()
+                    )
+                    with pair_guard:
+                        for link in group:
+                            with body.block(gates.get(link, "    {\n")):
+                                for batch in batched(links[link], options.sphere_batch_size):
+                                    body.lines.append(leaves.obstacle(primitive, batch, body))
+                                    body.lines.append(mode.lane_exit)
             # All obstacle traversals rejoin before voting with the caller's mask.
             for _ in group:
                 body.vote(mode)
