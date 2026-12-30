@@ -53,7 +53,7 @@ __device__ inline uint32_t next_problem_id(uint32_t* next_problem) {
 struct RrtNearestCache {
   uint32_t node;
   uint32_t scanned;
-  double squared_distance;
+  Scalar squared_distance;
 };
 
 struct RrtCandidate {
@@ -163,7 +163,7 @@ __device__ inline uint32_t rrt_steps(const Scalar* a,
   return static_cast<uint32_t>(rrt_segments<Scalar>(a, b, space));
 }
 
-__device__ inline double rrt_squared_distance(const Scalar* a,
+__device__ inline Scalar rrt_squared_distance(const Scalar* a,
                                               const Scalar* b) {
   Scalar distance = 0;
   for (uint32_t d = 0; d < rrt_dimension; ++d) {
@@ -188,7 +188,7 @@ __device__ inline void rrt_nearest(const Scalar* q,
                                    RrtNearestCache& nearest,
                                    uint32_t width = 1) {
   const uint32_t lane = threadIdx.x & (width - 1);
-  double best_distance = nearest.squared_distance;
+  Scalar best_distance = nearest.squared_distance;
   uint32_t best_node = nearest.node;
 
   // With an unchanged target and tree, only appended nodes can improve the
@@ -199,7 +199,7 @@ __device__ inline void rrt_nearest(const Scalar* q,
       continue;
     }
 
-    const double distance =
+    const Scalar distance =
         rrt_squared_distance(nodes + size_t(n) * rrt_dimension, q);
     if (distance < best_distance) {
       best_distance = distance;
@@ -210,7 +210,7 @@ __device__ inline void rrt_nearest(const Scalar* q,
   if (width > 1) {
     const unsigned int mask = rrt_group_mask(width);
     for (uint32_t offset = width / 2; offset; offset /= 2) {
-      const double distance =
+      const Scalar distance =
           __shfl_down_sync(mask, best_distance, offset, width);
       const uint32_t node = __shfl_down_sync(mask, best_node, offset, width);
 
@@ -229,19 +229,19 @@ __device__ inline void rrt_nearest(const Scalar* q,
 
 __device__ inline void rrt_steer(RrtCandidate& candidate,
                                  const Scalar* parent,
-                                 double best_distance,
+                                 Scalar best_distance,
                                  const RrtSpace& space,
                                  double step_size) {
   if (step_size == 1.0) {
-    candidate.reaches_target &= best_distance <= 1.0;
-    if (best_distance > 1.0) {
-      const Scalar ratio = __frsqrt_rn(Scalar(best_distance));
+    candidate.reaches_target &= best_distance <= 1.0f;
+    if (best_distance > 1.0f) {
+      const Scalar ratio = __frsqrt_rn(best_distance);
       for (uint32_t d = 0; d < rrt_dimension; ++d) {
         candidate.q[d] = parent[d] + ratio * (candidate.q[d] - parent[d]);
       }
     }
   } else {
-    const Scalar distance = sqrtf(Scalar(best_distance));
+    const Scalar distance = sqrtf(best_distance);
     candidate.reaches_target &= distance <= Scalar(step_size);
     if (distance > Scalar(step_size)) {
       const Scalar ratio = Scalar(step_size) / distance;
