@@ -41,6 +41,12 @@ __device__ __forceinline__ void rrtc_check_edge(RrtCandidate& candidate,
   for (uint64_t wave = 0; wave < waves; ++wave) {
 #if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ == 890 || __CUDA_ARCH__ == 1200)
     const uint64_t sample = wave * 32 + lane;
+#elif defined(__gfx1201__)
+    // Adjacent samples in a group of four tend to stop at the same sorted
+    // obstacle.
+    constexpr unsigned width = (Types & (BoxType | CylinderType)) ? 4 : 1;
+    const uint64_t sample =
+        uint64_t(lane / width) * waves * width + wave * width + lane % width;
 #else
     const uint64_t sample = uint64_t(lane) * waves + wave;
 #endif

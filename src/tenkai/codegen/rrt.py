@@ -90,7 +90,7 @@ def rrt_sources(
         ("COLLISION_KERNEL", collision_kernel(kin, geometry.spheres)),
     ]
 
-    files = collision_runtime(kin, "rrt/generated_model.cuh")
+    files = collision_runtime(kin, geometry, "rrt/generated_model.cuh")
     for path in sorted((TEMPLATES / "rrt").iterdir()):
         name = path.relative_to(TEMPLATES).as_posix()
         files[name] = template(name, replacements)

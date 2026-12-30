@@ -10,7 +10,7 @@ from typing import Literal, TypedDict
 import numpy as np
 import numpy.typing as npt
 
-from tenkai.build import Backend, CompileOptions
+from tenkai.build import Backend, CompileOptions, target_arch
 from tenkai.build import BuildInfo as BuildInfo
 from tenkai.codegen.emitter import Options
 from tenkai.collision import ModelBuild, bind_collision_query, check_collisions
@@ -18,7 +18,7 @@ from tenkai.compiler import ModelMetadata, compile_model
 from tenkai.layout import RRT_CONFIG, RRT_RESULT, pack_struct
 from tenkai.modeling.resolved import ControlJoint
 from tenkai.scene import SCENE_ARGUMENTS, DeviceScene, pointer_to, scene_arguments
-from tenkai.sdf import Geometry, SpecializationType, pack_geometry
+from tenkai.sdf import Geometry, SpecializationType, Sphere, pack_geometry
 from tenkai.shortcut import ShortcutConfig, native_shortcut
 from tenkai.validation import check_count, control_bounds, unsigned_array
 
@@ -153,10 +153,13 @@ def build_rrt(
     specialize_types adds a search kernel per planner for that union of sdf obstacle
     classes. Counts and poses stay dynamic. Each solve uses it if every
     referenced environment fits; otherwise the whole batch uses the generic
-    kernel. None (the default) or all three classes builds only the generic
-    kernel. An empty set specializes environments without Box, Sphere, or Cylinder.
+    kernel. On gfx1201 the default adds a sphere-only kernel. Other targets
+    default to the generic kernel. Passing all three classes selects only the
+    generic kernel. An empty set specializes environments without Box, Sphere, or Cylinder.
     options.ground fixes Ground presence for every environment at compile time.
     """
+    if specialize_types is None and backend == "hip" and target_arch(backend, arch) == "gfx1201":
+        specialize_types = {Sphere}
     compiled, model, timings = compile_model(
         "rrt",
         urdf,

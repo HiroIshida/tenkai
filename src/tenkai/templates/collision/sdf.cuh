@@ -59,12 +59,31 @@ struct Environment {
   Range cylinders;
 };
 
+#ifdef __HIPCC__
+struct BroadObject {
+  Sphere bound;
+  uint32_t index;
+  unsigned type;
+  float half_height;
+  float lower;
+};
+
+struct ObstacleRange {
+  size_t offset;
+  float nx, ny, lower;
+};
+#endif
+
 struct Scene {
   const Environment* environments;
   const Box* boxes;
   const Sphere* spheres;
   const Cylinder* cylinders;
   const Ground* grounds;
+#ifdef __HIPCC__
+  const BroadObject* broad_objects = nullptr;
+  const ObstacleRange* broad_ranges = nullptr;
+#endif
 };
 
 __device__ inline Vec3 local_point(const Pose& pose, Vec3 point) {
@@ -124,17 +143,24 @@ __device__ inline Scalar distance(const Ground& ground, Vec3 point) {
   return point.z + ground.height;
 }
 
+__device__ inline Scalar squared_outside_distance(const Box& box, Vec3 point) {
+  return squared_outside_distance(box_face_distances(box, point));
+}
+
 __device__ inline bool intersects(const Box& box, Vec3 point, Scalar radius) {
-  const Scalar squared_radius = radius * radius;
-  return squared_outside_distance(box_face_distances(box, point)) <=
-         squared_radius;
+  return squared_outside_distance(box, point) <= radius * radius;
+}
+
+__device__ inline Scalar squared_sum_of_radii(Scalar first_radius,
+                                              Scalar second_radius) {
+  const Scalar sum = first_radius + second_radius;
+  return sum * sum;
 }
 
 __device__ inline bool intersects(const Sphere& sphere,
                                   Vec3 point,
                                   Scalar radius) {
-  const Scalar sum = sphere.radius + radius;
-  const Scalar squared_radius = sum * sum;
+  const Scalar squared_radius = squared_sum_of_radii(sphere.radius, radius);
   return squared_distance(point, sphere.position) <= squared_radius;
 }
 
@@ -162,16 +188,21 @@ __device__ inline Scalar squared_sqrt_limit(Scalar radius) {
   return limit;
 }
 
-__device__ inline bool intersects(const Cylinder& cylinder,
-                                  Vec3 point,
-                                  Scalar radius) {
+__device__ inline Scalar squared_outside_distance(const Cylinder& cylinder,
+                                                  Vec3 point) {
   const Vec3 p = local_point(cylinder.pose, point);
   const Scalar axial = fabsf(p.z) - cylinder.height * Scalar(0.5);
   const Scalar z = fmaxf(axial, Scalar(0));
-  const Scalar limit = squared_sqrt_limit(radius);
   const Scalar radial = sqrtf(p.x * p.x + p.y * p.y) - cylinder.radius;
   const Scalar r = fmaxf(radial, Scalar(0));
-  return r * r + z * z <= limit;
+  return r * r + z * z;
+}
+
+__device__ inline bool intersects(const Cylinder& cylinder,
+                                  Vec3 point,
+                                  Scalar radius) {
+  return squared_outside_distance(cylinder, point) <=
+         squared_sqrt_limit(radius);
 }
 
 __device__ inline bool intersects(const Ground& ground,

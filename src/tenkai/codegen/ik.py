@@ -40,7 +40,7 @@ def ik_sources(model: ResolvedModel, link: str, options: Options) -> dict[str, s
         "bindings.cu": template(
             "ik/bindings.cu", (("LAYOUT_ASSERTS", cpp_layout_asserts(SCENE_STRUCTS)),)
         ),
-        **scene_sources("kernels.cuh"),
+        **scene_sources("kernels.cuh", index_objects=False),
         "collision.cuh": generate_collision_function(
             kin, model.spheres, options, rules=model.rules
         ),

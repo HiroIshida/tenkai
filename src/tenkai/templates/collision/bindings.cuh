@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "../scene.cuh"
+#include "grid.cuh"
 
 using Scalar = model::Scalar;
 
@@ -41,16 +42,37 @@ extern "C" int collision_check(const DeviceScene* ctx,
 
     const size_t total =
         environment_ids ? count : size_t(count) * ctx->environment_count;
-    model::DeviceBuffer<Scalar> device_q(q.size());
-    model::DeviceBuffer<uint32_t> ids(environment_ids ? count : 0);
-    model::DeviceBuffer<unsigned char> flags(total);
+    std::unique_lock<std::mutex> lock(ctx->workspace_mutex, std::try_to_lock);
+    model::CollisionWorkspace temporary;
+    auto& workspace = lock.owns_lock() ? ctx->workspace : temporary;
+    auto& device_q = workspace.configurations;
+    auto& ids = workspace.ids;
+    auto& flags = workspace.flags;
+    device_q.reserve(q.size());
+    if (environment_ids)
+      ids.reserve(count);
+    flags.reserve(total);
     device_q.upload(q.data(), q.size());
     const size_t blocks = (total + 127) / 128;
     if (environment_ids) {
       ids.upload(environment_ids, count);
       tenkai_collision<<<blocks, 128>>>(device_q.data(), ids.data(), ctx->scene,
                                         flags.data(), count);
-    } else {
+    }
+#if TENKAI_HAS_COLLISION_GRID
+    // Packing poses and launching refinement pays off on large Cartesian
+    // batches.
+    else if (ctx->sphere_scale > 0 && count >= 16 &&
+             ctx->environment_count >= 16 && total >= (1u << 19)) {
+      if (ctx->scene.broad_objects)
+        tenkai_grid::check<true>(*ctx, device_q.data(), count, flags.data(),
+                                 workspace.poses);
+      else
+        tenkai_grid::check<false>(*ctx, device_q.data(), count, flags.data(),
+                                  workspace.poses);
+    }
+#endif
+    else {
       collision_grid<<<blocks, 128>>>(device_q.data(), ctx->scene, count, total,
                                       flags.data());
     }

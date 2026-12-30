@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 from collections.abc import Set
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -359,6 +360,62 @@ def test_standalone_and_bundled_checkers_agree_with_planner(
             np.testing.assert_array_equal(checker.collisions(q, [0, 0, 1]), [1, 0, 1])
 
 
+@pytest.mark.gpu
+def test_cartesian_collision_grid_matches_indexed_pairs(
+    compiled_ground: RRTBuild, collision_only: CollisionBuild
+) -> None:
+    touch = np.float32(0.05) + np.float32(0.125)
+    x = np.arange(35, dtype=np.float32) / 32 - 0.5
+    x[:5] = [
+        np.nextafter(touch, np.float32(0)),
+        touch,
+        np.nextafter(touch, np.float32(1)),
+        1e20,
+        -1e20,
+    ]
+    q = np.column_stack((x, np.zeros_like(x)))
+    rotation: sdf.Rotation = ((0.6, 0, 0.8), (0, 1, 0), (-0.8, 0, 0.6))
+    yaw: sdf.Rotation = ((0.6, -0.8, 0), (0.8, 0.6, 0), (0, 0, 1))
+    horizontal: sdf.Rotation = ((0, 0, 1), (0, 1, 0), (-1, 0, 0))
+    axial = np.float32(0.53) - np.float32(0.5)
+    rim = np.float32(0.125) + np.sqrt(np.float32(0.05) ** 2 - axial**2)
+    x_rim = np.array([np.nextafter(rim, np.float32(0)), rim, np.nextafter(rim, np.float32(1))])
+    q = np.vstack((q, q[:3, :1] * [0.6, 0.8], np.column_stack((x_rim, np.zeros(3)))))
+    scenes: list[list[sdf.CollisionObject]] = []
+    for i in range(21):
+        obstacles: list[sdf.CollisionObject] = [sdf.Ground(0 if i == 20 else -1)]
+        if i != 19:
+            obstacles.append(sdf.Sphere((i / 32, 0, 0), 0.125))
+        if i % 3 == 1:
+            obstacles.append(sdf.Box((0, 0.5, 0), (0.5, 0.25, 1), rotation))
+        if i % 3 == 2:
+            obstacles.append(sdf.Cylinder((-0.3, 0, 0), 0.1, 0.5, rotation))
+        scenes.append(obstacles)
+    for shape in (
+        sdf.Box((0, 0, 0), (0.25, 4, 0.125)),
+        sdf.Box((0, 0, 0), (0.25, 4, 0.125), yaw),
+        sdf.Cylinder((0, 0, 0), 0.125, 2),
+        sdf.Cylinder((0, 0, 0), 0.5, 0.25, horizontal),
+        sdf.Cylinder((0, 0, 0.53), 0.125, 1),
+    ):
+        scenes.append([sdf.Ground(-1), shape])
+    for model in (compiled_ground, collision_only):
+        with model.checker(scenes * 25) as checker:
+            expected = checker.collisions(
+                np.tile(q, (len(scenes), 1)), np.repeat(np.arange(len(scenes)), len(q))
+            ).reshape(len(scenes), len(q))
+            np.testing.assert_array_equal(expected[0, :5], [1, 1, 0, 0, 0])
+            np.testing.assert_array_equal(expected[[-5, -3, -2], :3], [[1, 1, 0]] * 3)
+            assert expected[-1, -3] and not expected[-1, -1]
+            with ThreadPoolExecutor(2) as pool:
+                forward = pool.submit(checker.collisions, np.tile(q, (29, 1)))
+                reverse = pool.submit(checker.collisions, np.tile(q[::-1], (25, 1)))
+                np.testing.assert_array_equal(forward.result(), np.tile(expected, (25, 29)))
+                np.testing.assert_array_equal(
+                    reverse.result(), np.tile(expected[:, ::-1], (25, 25))
+                )
+
+
 @pytest.fixture(scope="module")
 def compiled(
     tmp_path_factory: pytest.TempPathFactory,
@@ -457,6 +514,30 @@ def test_fetch_body_collisions_and_planning_on_gpu(
     configurations = np.array([case.joints for case in cases])
     home, goal, base_collision, torso_collision = configurations[:4, controls]
     environments = [[sdf.Ground(z=-100)], [sdf.Box((0.95, 0, 0.8), (1, 2, 0.05)), sdf.Ground()]]
+
+    # A moving sphere is tangent within the rounding error of contracting its FK.
+    tangent = np.zeros((513, len(kin.joints)), dtype=np.float32)
+    tangent[:, controls] = [
+        0.17704806,
+        0.5140098,
+        -0.4387322,
+        6.221763,
+        2.0886865,
+        4.7059336,
+        -0.34789288,
+        -1.4138874,
+    ]
+    center = np.array([-0.3344228, 0.19296986, 1.0587506], dtype=np.float32)
+    near = np.nextafter(center, -np.inf, dtype=np.float32)
+    far = np.nextafter(center, np.inf, dtype=np.float32)
+    scenes = [[sdf.Ground(-100), sdf.Sphere(tuple(p), 0.0625)] for p in [near, center, far] * 342]
+    with compiled.checker(scenes) as checker:
+        expected = checker.collisions(
+            np.repeat(tangent[:1], len(scenes), axis=0), np.arange(len(scenes))
+        )
+        np.testing.assert_array_equal(
+            checker.collisions(tangent), np.tile(expected[:, None], (1, len(tangent)))
+        )
 
     with compiled.planner(
         environments,

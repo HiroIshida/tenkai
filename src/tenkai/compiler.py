@@ -108,7 +108,7 @@ def generate(
     kernel, function = collision_sources(kin, geometry, options)
     files = {"collision.cuh": kernel}
     if target == "collision":
-        files.update(collision_bindings(kin))
+        files.update(collision_bindings(kin, geometry))
     timings["collision_codegen"] = time.perf_counter() - start
 
     start = time.perf_counter()

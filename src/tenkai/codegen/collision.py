@@ -1,10 +1,12 @@
 """Generate standalone and warp-cooperative collision checks for a robot."""
 
 from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
+from itertools import batched
 
 from tenkai.codegen.emitter import Options, node_expression, number, template
+from tenkai.codegen.grid import collision_grid_source, enclosure_expressions
 from tenkai.dag import Constant, Input, dependencies
 from tenkai.ids import NodeId
 from tenkai.layout import SCENE_STRUCTS, cpp_layout_asserts
@@ -57,7 +59,7 @@ def _standalone_function(geometry: CollisionDag, options: Options) -> str:
         range(len(geometry.spheres)),
         leaves,
         options,
-        "inline",
+        "TENKAI_COLLISION_INLINE",
     )
     source = template("collision/sdf.cuh", (("HAS_GROUND", str(options.ground).lower()),))
     # Standalone collision source embeds its dependencies.
@@ -80,26 +82,31 @@ def collision_kernel(kin: KinematicModel, spheres: Sequence[Sphere]) -> str:
     )
 
 
-def collision_bindings(kin: KinematicModel) -> dict[str, str]:
+def collision_bindings(kin: KinematicModel, geometry: CollisionDag) -> dict[str, str]:
     return {
-        **collision_runtime(kin, "collision.cuh"),
+        **collision_runtime(kin, geometry, "collision.cuh"),
         "collision/bindings.cu": template(
             "collision/bindings.cu", [("LAYOUT_ASSERTS", cpp_layout_asserts(SCENE_STRUCTS))]
         ),
     }
 
 
-def collision_runtime(kin: KinematicModel, model_header: str) -> dict[str, str]:
+def collision_runtime(
+    kin: KinematicModel, geometry: CollisionDag, model_header: str
+) -> dict[str, str]:
     return {
-        **scene_sources(model_header),
+        **scene_sources(model_header, index_objects=True),
         "collision/bindings.cuh": template("collision/bindings.cuh", [("FK_DOF", len(kin.joints))]),
+        "collision/grid.cuh": collision_grid_source(geometry, len(kin.joints)),
     }
 
 
-def scene_sources(model_header: str) -> dict[str, str]:
+def scene_sources(model_header: str, *, index_objects: bool) -> dict[str, str]:
     return {
         "device_buffer.cuh": template("device_buffer.cuh"),
-        "scene.cuh": template("scene.cuh", [("MODEL_HEADER", model_header)]),
+        "scene.cuh": template(
+            "scene.cuh", [("MODEL_HEADER", model_header), ("INDEX_OBJECTS", int(index_objects))]
+        ),
     }
 
 
@@ -220,7 +227,7 @@ class CollisionLeaves:
     ) -> str:
         name = f"tenkai_leaf_self_{first}_{second}"
         if name not in self.parameters:
-            tests = "".join(
+            generic = "".join(
                 f"    {{ const tenkai_f32::Sphere self_sphere = {{{self.center(i)}, "
                 f"{self.radius(i)}}};\n"
                 + "".join(
@@ -231,9 +238,72 @@ class CollisionLeaves:
                 + "    if (collision) return true;\n    }\n"
                 for i in a
             )
+            gfx1201 = (
+                self.blocked_self_tests(a, b)
+                if len(a) * len(b) >= 64
+                else "".join(
+                    self.self_tile(rows, columns)
+                    for rows in batched(a, 2)
+                    for columns in batched(b, 4)
+                )
+            )
+            tests = f"#if defined(__gfx1201__)\n{gfx1201}#else\n{generic}#endif\n"
             # Recomputing poses inside the leaf keeps them out of the caller.
             self.define(name, [*a, *b], "", tests, set(self.cached_inputs))
         return self.call(name, [], body)
+
+    def blocked_self_tests(self, a: Sequence[int], b: Sequence[int]) -> str:
+        def split(ids: Sequence[int]) -> list[Sequence[int]]:
+            if len(ids) <= 16:
+                return [ids]
+            positions = [self.geometry.spheres[i].position for i in ids]
+            axis = max(
+                range(3), key=lambda k: max(p[k] for p in positions) - min(p[k] for p in positions)
+            )
+            ordered = sorted(ids, key=lambda i: self.geometry.spheres[i].position[axis])
+            middle = (len(ordered) + 1) // 2
+            return split(ordered[:middle]) + split(ordered[middle:])
+
+        left, right = split(a), split(b)
+        lines = []
+        for group in (*left, *right):
+            points = ", ".join(self.center(i) for i in group)
+            lines.append(
+                f"    const auto box_{group[0]} = tenkai_f32::center_bounds({{{points}}});\n"
+            )
+        for row in left:
+            for column in right:
+                radii = [
+                    self.radius(max(group, key=lambda i: self.geometry.spheres[i].radius))
+                    for group in (row, column)
+                ]
+                lines.append(
+                    f"    if (tenkai_f32::near_blocks(box_{row[0]}, box_{column[0]}, "
+                    f"{radii[0]}, {radii[1]})) {{\n"
+                )
+                lines.append(self.self_tile(row, column))
+                lines.append("    }\n")
+        return "".join(lines)
+
+    def self_tile(self, rows: Sequence[int], columns: Sequence[int]) -> str:
+        # Key on the two radii so their sum is still rounded in device FP32.
+        by_radii: dict[tuple[str, str], list[str]] = {}
+        for j in columns:
+            for i in rows:
+                radius_a, radius_b = sorted((self.radius(i), self.radius(j)))
+                distance = f"tenkai_f32::squared_distance({self.center(j)}, {self.center(i)})"
+                by_radii.setdefault((radius_a, radius_b), []).append(distance)
+
+        tests = []
+        for (radius_a, radius_b), distances in by_radii.items():
+            while len(distances) > 1:
+                distances = [
+                    f"fminf({pair[0]}, {pair[1]})" if len(pair) == 2 else pair[0]
+                    for pair in batched(distances, 2)
+                ]
+            limit = f"tenkai_f32::squared_sum_of_radii({radius_a}, {radius_b})"
+            tests.append(f"    collision |= {distances[0]} <= {limit};\n")
+        return "".join(tests) + "    if (collision) return true;\n"
 
     def center(self, sphere: int) -> str:
         return point_expression(self.geometry.centers[sphere])
@@ -345,55 +415,160 @@ def link_collision_body(
         if link not in geometry.rules.self_only_links:
             links.setdefault(link, []).append(index)
 
-    for link, indices in links.items():
-        bound = geometry.bounds.get(link)
-        with body.block("    {\n"):
+    for ids in batched(links, 2 if mode == WARP else 1):
+        if mode == WARP:
+            body.lines.append("#if defined(__gfx1201__)\n")
+            group = {link: links[link] for link in ids}
+            _link_group(body, group, leaves, options, mode, gfx1201=True)
+            body.lines.append("#else\n")
+        for link in ids:
+            _link_group(body, {link: links[link]}, leaves, options, mode, gfx1201=False)
+        if mode == WARP:
+            body.lines.append("#endif\n")
+        # Both traversals rejoin at the same warp vote interval.
+        for _ in ids:
+            body.vote(mode)
+
+
+def _link_group(
+    body: CollisionBody,
+    group: dict[int, list[int]],
+    leaves: CollisionLeaves,
+    options: Options,
+    mode: CollisionMode,
+    *,
+    gfx1201: bool,
+) -> None:
+    with body.block("    {\n"):
+        bounds = {}
+        for link in group:
+            bound = leaves.geometry.bounds.get(link)
             if bound is not None:
+                center = body.point(bound.center)
+                name = f"enclosing_{link}"
+                bounds[link] = name
                 body.lines.append(
-                    f"    const tenkai_f32::Sphere enclosing = {{{body.point(bound.center)}, "
-                    f"{number(bound.sphere.radius)}f}};\n"
+                    f"    const tenkai_f32::Sphere {name} = "
+                    f"{{{center}, {number(bound.sphere.radius)}f}};\n"
                 )
 
-            for primitive, field in (
-                ("Box", "boxes"),
-                ("Sphere", "spheres"),
-                ("Cylinder", "cylinders"),
-                ("Ground", "grounds"),
+        mixed = gfx1201 and bool(bounds)
+        if mixed:
+            with body.block(
+                "    if ((Types & (tenkai_f32::BoxType | tenkai_f32::CylinderType)) "
+                "&& scene.broad_objects) {\n"
             ):
-                if primitive == "Ground":
-                    if not options.ground:
-                        continue
-                    opening = "    {\n"
-                    index_expression = "environment_id"
-                else:
-                    count = f"environment.{field}.count"
-                    if mode.typed_counts:
-                        count = f"(Types & tenkai_f32::{primitive}Type ? {count} : 0)"
-                    opening = (
-                        "#ifdef __CUDACC__\n"
-                        "    #pragma unroll 1\n"
-                        "#endif\n"
-                        f"    for (size_t i = 0; i < {count}; ++i) {{\n"
-                    )
-                    index_expression = f"environment.{field}.offset + i"
+                _mixed_objects(body, group, bounds, leaves, options)
+            body.lines.append("    else\n")
 
-                with body.block(opening):
+        with body.block("    {\n") if mixed else nullcontext():
+            for primitive, field in _OBSTACLES:
+                count = f"environment.{field}.count"
+                if mode.typed_counts:
+                    count = f"(Types & tenkai_f32::{primitive}Type ? {count} : 0)"
+                with body.block(
+                    "#ifdef __CUDACC__\n    #pragma unroll 1\n#endif\n"
+                    f"    for (size_t i = 0; i < {count}; ++i) {{\n"
+                ):
                     body.lines.append(
-                        f"    const tenkai_f32::{primitive}& obstacle = "
-                        f"scene.{field}[{index_expression}];\n"
+                        f"    const auto& obstacle = scene.{field}"
+                        f"[environment.{field}.offset + i];\n"
                     )
-                    gate = (
-                        "    if (tenkai_f32::may_intersect(obstacle, enclosing)) {\n"
-                        if bound is not None
-                        else "    {\n"
-                    )
-                    with body.block(gate):
-                        for start in range(0, len(indices), options.sphere_batch_size):
-                            batch = indices[start : start + options.sphere_batch_size]
-                            body.lines.append(leaves.obstacle(primitive, batch, body))
-                            body.lines.append(mode.lane_exit)
-            # All obstacle traversals rejoin before voting with the caller's mask.
-            body.vote(mode)
+                    _test_links(body, group, bounds, leaves, options, mode, primitive)
+        if options.ground:
+            with body.block("    {\n"):
+                body.lines.append("    const auto& obstacle = scene.grounds[environment_id];\n")
+                _test_links(body, group, bounds, leaves, options, mode, "Ground")
+
+
+_OBSTACLES = (("Box", "boxes"), ("Sphere", "spheres"), ("Cylinder", "cylinders"))
+
+
+def _mixed_objects(
+    body: CollisionBody,
+    group: dict[int, list[int]],
+    bounds: dict[int, str],
+    leaves: CollisionLeaves,
+    options: Options,
+) -> None:
+    proxies = dict(bounds)
+    for link, members in group.items():
+        if link in bounds:
+            continue
+        i = members[0]
+        nodes = leaves.geometry.centers[i]
+        name = f"singleton_{link}"
+        body.lines.append(f"    tenkai_f32::Sphere {name};\n")
+        # The FP32 leaf can contract the singleton's FK differently from this caller.
+        with body.block("    {\n"):
+            body.lines.append("    using namespace tenkai_f32;\n")
+            body.lines.append(enclosure_expressions(leaves.geometry.dag, nodes))
+            arguments = ", ".join(f"v{node}" for node in nodes)
+            body.lines.append(f"    {name} = envelope(center({arguments}), {leaves.radius(i)});\n")
+        proxies[link] = name
+
+    body.lines.append("    const auto range = scene.broad_ranges[environment_id];\n")
+    for link, enclosing in proxies.items():
+        body.lines.append(
+            f"    const auto probe_{link} = tenkai_f32::padded_probe({enclosing});\n"
+            f"    const float high_{link} = tenkai_f32::projected_upper(range, probe_{link});\n"
+            f"    const bool in_{link} = !(high_{link} < range.lower);\n"
+        )
+    body.lines.append(f"    if ({' | '.join(f'in_{link}' for link in group)})\n")
+    with body.block(
+        "    for (size_t i = 0; i < environment.boxes.count + "
+        "environment.spheres.count + environment.cylinders.count; ++i) {\n"
+    ):
+        body.lines.append(
+            "    const auto item = scene.broad_objects[range.offset + i];\n"
+            f"    if ({' && '.join(f'high_{link} < item.lower' for link in group)}) break;\n"
+        )
+        possible = {}
+        for link in group:
+            possible[link] = f"possible_{link}"
+            body.lines.append(
+                f"    const bool possible_{link} = in_{link} && "
+                f"tenkai_f32::near_object(item, probe_{link});\n"
+            )
+        with body.block(f"    if ({' | '.join(possible.values())}) {{\n"):
+            for primitive, field in _OBSTACLES:
+                with body.block(
+                    f"    if ((Types & tenkai_f32::{primitive}Type) && "
+                    f"item.type == tenkai_f32::{primitive}Type) {{\n"
+                ):
+                    body.lines.append(f"    const auto& obstacle = scene.{field}[item.index];\n")
+                    _test_links(body, group, bounds, leaves, options, WARP, primitive, possible)
+
+
+def _test_links(
+    body: CollisionBody,
+    group: dict[int, list[int]],
+    bounds: dict[int, str],
+    leaves: CollisionLeaves,
+    options: Options,
+    mode: CollisionMode,
+    primitive: str,
+    possible: dict[int, str] | None = None,
+) -> None:
+    gates = {}
+    for link, enclosing in bounds.items():
+        test = f"tenkai_f32::may_intersect(obstacle, {enclosing})"
+        if possible is not None:
+            test = f"{possible[link]} && {test}"
+        if len(group) == 2 and possible is None:
+            body.lines.append(f"    const bool near_{link} = {test};\n")
+            test = f"near_{link}"
+        gates[link] = test
+    if possible is not None:
+        gates = possible | gates
+    # Let the compiler defer the second exact bound test past the first leaf.
+    both = len(bounds) == 2 and possible is None
+    with body.block(f"    if ({' | '.join(gates.values())}) {{\n") if both else nullcontext():
+        for link, members in group.items():
+            opening = f"    if ({gates[link]}) {{\n" if link in gates else "    {\n"
+            with body.block(opening):
+                for batch in batched(members, options.sphere_batch_size):
+                    body.lines.extend((leaves.obstacle(primitive, batch, body), mode.lane_exit))
 
 
 def point_expression(nodes: Sequence[NodeId]) -> str:
