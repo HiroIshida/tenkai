@@ -19,7 +19,7 @@ __device__ static const float radii[TPL_SPHERE_COUNT] = {TPL_RADII};
 
 enum Decision : unsigned char { Clear, Hit, Recheck };
 
-struct Robot {
+struct alignas(16) Robot {
   Center members[TPL_SPHERE_COUNT], bounds[link_count];
   SphereKey keys[link_count];
   bool base_hit;
@@ -106,11 +106,33 @@ __device__ inline Decision contact(const Shape& shape,
   return compare_distance(squared_outside_distance(shape, p), radius, error);
 }
 
+__device__ inline bool near_member(const BroadObject& object,
+                                   Center c,
+                                   float radius) {
+  const Vec3 p = c.position, o = object.bound.position;
+  // Round displacements toward zero so FP16 cannot increase the distance.
+  const auto xy = __builtin_amdgcn_cvt_pkrtz(p.x - o.x, p.y - o.y);
+  const float dz = p.z - o.z;
+  const float reach = radius + 2.f * c.error;
+  // Use the same outward padding as the grid for rotation stretch and rounding.
+  const float r = (reach + object.bound.radius) * (1.f + 0x1p-8f) + 0x1p-60f;
+  if (object.type == SphereType) {
+    const auto z = __builtin_amdgcn_cvt_pkrtz(dz, 0.f);
+    const float zz = __builtin_amdgcn_fdot2(z, z, 0.f, false);
+    return !(__builtin_amdgcn_fdot2(xy, xy, zz, false) > r * r);
+  }
+  // Match the FP32 predicate even when both squares overflow.
+  const float h = (reach + object.half_height) * (1.f + 0x1p-8f) + 0x1p-60f;
+  return !(__builtin_amdgcn_fdot2(xy, xy, 0.f, false) > r * r ||
+           dz * dz > h * h);
+}
+
 template <class Shape>
 __device__ inline Decision classify_links(const Shape& shape,
-                                          float extent,
+                                          const BroadObject& object,
                                           const Robot& pose,
                                           unsigned links) {
+  const float extent = object.bound.radius + object.half_height;
   for (; links; links &= links - 1) {
     const unsigned link = __ffs(links) - 1;
     const Group group = groups[link];
@@ -121,6 +143,8 @@ __device__ inline Decision classify_links(const Shape& shape,
     if (broad == Clear)
       continue;
     for (unsigned j = group.begin; j < group.end; ++j) {
+      if (!near_member(object, pose.members[j], radii[j]))
+        continue;
       const Decision member = contact(shape, extent, pose.members[j], radii[j]);
       if (member != Clear)
         return broad == Hit ? member : Recheck;
@@ -144,21 +168,17 @@ __device__ inline Decision classify(const Robot& pose,
   for (unsigned mask = candidates >> 32; mask; mask &= mask - 1) {
     for (size_t k = __ffs(mask) - 1; k < range.count; k += 32) {
       const size_t i = range.offset + k;
+      const BroadObject object =
+          Projected ? scene.broad_objects[i]
+                    : BroadObject{scene.spheres[i], uint32_t(i), SphereType};
       Decision result;
-      if (Projected) {
-        const BroadObject object = scene.broad_objects[i];
-        const float extent = object.bound.radius + object.half_height;
-        if (object.type == BoxType)
-          result =
-              classify_links(scene.boxes[object.index], extent, pose, links);
-        else if (object.type == CylinderType)
-          result = classify_links(scene.cylinders[object.index], extent, pose,
-                                  links);
-        else
-          result = classify_links(object.bound, 0.f, pose, links);
-      } else {
-        result = classify_links(scene.spheres[i], 0.f, pose, links);
-      }
+      if (object.type == SphereType)
+        result = classify_links(object.bound, object, pose, links);
+      else if (object.type == BoxType)
+        result = classify_links(scene.boxes[object.index], object, pose, links);
+      else
+        result =
+            classify_links(scene.cylinders[object.index], object, pose, links);
       if (result != Clear)
         return result;
     }

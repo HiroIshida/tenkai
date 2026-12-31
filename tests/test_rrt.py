@@ -440,21 +440,25 @@ def test_grid_finds_contacts_across_obstacle_mask_boundaries(
 
 
 @pytest.mark.gpu
+def test_grid_preserves_fp32_box_contacts_when_squared_radius_overflows(
+    tmp_path: Path, gpu_backend: Backend, gpu_arch: str
+) -> None:
+    model = tool_sphere_checker(tmp_path, gpu_backend, gpu_arch, z=1e21, radius=1e20)
+    box = sdf.Box((0, 0, 0), (1, 1, 1))
+    with model.checker([[box]] * 1024) as checker:
+        q = np.zeros((512, 2))
+        expected = checker.collisions(q[:1], [0])
+        assert expected[0]
+        np.testing.assert_array_equal(checker.collisions(q), expected[0])
+
+
+@pytest.mark.gpu
 def test_grid_contacts_at_the_coordinate_limit(
     tmp_path: Path, gpu_backend: Backend, gpu_arch: str
 ) -> None:
-    urdf, spheres = robot_inputs(tmp_path)
     center = 2047 / 1024
     radius = 1 / 32
-    spheres.write_text(f"collision_spheres: {{tool: {{spheres: [[0, 0, {center}, {radius}]]}}}}")
-    model = build_collision(
-        urdf,
-        spheres,
-        tmp_path / "build",
-        options=Options(ground=False),
-        backend=gpu_backend,
-        arch=gpu_arch,
-    )
+    model = tool_sphere_checker(tmp_path, gpu_backend, gpu_arch, z=center, radius=radius)
     # The two tangencies put the probe just inside and just outside the representable grid.
     edges = np.array([center - 2 * radius, center + 2 * radius], dtype=np.float32)
     x = np.column_stack(
@@ -469,6 +473,21 @@ def test_grid_contacts_at_the_coordinate_limit(
             np.testing.assert_array_equal(
                 checker.collisions(np.tile(q, (86, 1))), np.tile(expected, (1024, 86))
             )
+
+
+def tool_sphere_checker(
+    tmp_path: Path, gpu_backend: Backend, gpu_arch: str, *, z: float, radius: float
+) -> CollisionBuild:
+    urdf, spheres = robot_inputs(tmp_path)
+    spheres.write_text(f"collision_spheres: {{tool: {{spheres: [[0, 0, {z}, {radius}]]}}}}")
+    return build_collision(
+        urdf,
+        spheres,
+        tmp_path / "build",
+        options=Options(ground=False),
+        backend=gpu_backend,
+        arch=gpu_arch,
+    )
 
 
 @pytest.fixture(scope="module")
