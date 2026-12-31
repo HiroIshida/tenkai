@@ -153,12 +153,13 @@ def build_rrt(
     specialize_types adds a search kernel per planner for that union of sdf obstacle
     classes. Counts and poses stay dynamic. Each solve uses it if every
     referenced environment fits; otherwise the whole batch uses the generic
-    kernel. On gfx1201 the default adds a sphere-only kernel. Other targets
-    default to the generic kernel. Passing all three classes selects only the
-    generic kernel. An empty set specializes environments without Box, Sphere, or Cylinder.
+    kernel. On gfx1201 and compute_89 the default adds a sphere-only kernel.
+    Other targets default to the generic kernel. Passing all three classes
+    selects only the generic kernel. An empty set specializes environments
+    without Box, Sphere, or Cylinder.
     options.ground fixes Ground presence for every environment at compile time.
     """
-    if specialize_types is None and backend == "hip" and target_arch(backend, arch) == "gfx1201":
+    if specialize_types is None and target_arch(backend, arch) in {"gfx1201", "compute_89"}:
         specialize_types = {Sphere}
     compiled, model, timings = compile_model(
         "rrt",

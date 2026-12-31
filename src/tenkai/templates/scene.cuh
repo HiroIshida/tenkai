@@ -46,7 +46,7 @@ struct HostScene {
   const model::Ground* grounds;
 };
 
-#if defined(__HIPCC__) && TPL_INDEX_OBJECTS
+#if defined(TENKAI_INDEXED_SCENE) && TPL_INDEX_OBJECTS
 struct GridRow {
   Range objects;
   uint32_t environment;
@@ -170,7 +170,7 @@ struct CollisionWorkspace {
   DeviceBuffer<float> configurations;
   DeviceBuffer<uint32_t> ids;
   DeviceBuffer<unsigned char> flags;
-#ifdef __HIPCC__
+#ifdef TENKAI_INDEXED_SCENE
   DeviceBuffer<unsigned char> poses;
 #endif
 };
@@ -182,8 +182,9 @@ struct DeviceScene {
   mutable std::mutex workspace_mutex;
   mutable CollisionWorkspace workspace;
 #endif
-#if defined(__HIPCC__) && TPL_INDEX_OBJECTS
-  float sphere_scale;
+#if defined(TENKAI_INDEXED_SCENE) && TPL_INDEX_OBJECTS
+  float sphere_scale = 0;
+  bool varying_ground = false;
   DeviceBuffer<BroadObject> broad_objects;
   DeviceBuffer<GridRow> grid_rows;
   DeviceBuffer<SphereKey> grid_obstacles;
@@ -211,21 +212,22 @@ struct DeviceScene {
     grounds.upload(host.grounds, model::has_ground ? environment_count : 0);
     scene = {environments.data(), boxes.data(), spheres.data(),
              cylinders.data(), grounds.data()};
-#if defined(__HIPCC__) && TPL_INDEX_OBJECTS
+#if defined(TENKAI_INDEXED_SCENE) && TPL_INDEX_OBJECTS
+#ifdef __HIPCC__
     int device;
     hipDeviceProp_t properties;
     cuda_check(hipGetDevice(&device), "collision device");
     cuda_check(hipGetDeviceProperties(&properties, device),
                "collision architecture");
-    sphere_scale = 0;
     if (strncmp(properties.gcnArchName, "gfx1201", 7) != 0 ||
         (properties.gcnArchName[7] && properties.gcnArchName[7] != ':'))
       return;
+#endif
     index_objects(host);
 #endif
   }
 
-#if defined(__HIPCC__) && TPL_INDEX_OBJECTS
+#if defined(TENKAI_INDEXED_SCENE) && TPL_INDEX_OBJECTS
  private:
   void index_objects(const HostScene& host) {
     float extent = 0;
@@ -316,8 +318,10 @@ struct DeviceScene {
       }
       const bool different =
           has_ground && host.grounds[i].height != host.grounds[0].height;
-      if (different)
+      if (different) {
+        varying_ground = true;
         range.count = 0;
+      }
       rows.push_back({range, i, different});
     }
     // A WMMA tile runs to the longest row. Break ties by the first shape

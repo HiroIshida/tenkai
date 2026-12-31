@@ -183,6 +183,18 @@ __device__ inline unsigned int rrt_group_mask(uint32_t width) {
 #if __has_builtin(__builtin_amdgcn_wave_reduce_min_u32)
 #define TENKAI_RRT_WAVE_MIN
 #endif
+#elif defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#define TENKAI_RRT_WAVE_MIN
+#endif
+
+#ifdef TENKAI_RRT_WAVE_MIN
+__device__ inline uint32_t rrt_warp_min(uint32_t value) {
+#ifdef __HIPCC__
+  return __builtin_amdgcn_wave_reduce_min_u32(value, 0);
+#else
+  return __reduce_min_sync(0xffffffffu, value);
+#endif
+}
 #endif
 
 // Width is a power of two in [1, 32]. The shuffle fallback only produces a
@@ -221,9 +233,9 @@ __device__ inline void rrt_nearest(const Scalar* q,
   if (width == 32) {
     // Nonnegative squared distances have the same ordering as their FP32 bits.
     const uint32_t bits = float_encoding(best_distance);
-    const uint32_t minimum = __builtin_amdgcn_wave_reduce_min_u32(bits, 0);
-    const uint32_t node = __builtin_amdgcn_wave_reduce_min_u32(
-        bits == minimum ? best_node : UINT32_MAX, 0);
+    const uint32_t minimum = rrt_warp_min(bits);
+    const uint32_t node =
+        rrt_warp_min(bits == minimum ? best_node : UINT32_MAX);
     nearest = {node, snapshot_size, encoded_float(minimum)};
     return;
   }

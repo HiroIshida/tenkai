@@ -8,6 +8,13 @@
 #include <stdint.h>
 #include <string.h>
 
+// Host scene packing and device code must agree on the layout. Each build
+// targets a single virtual architecture, including PTX for newer GPUs.
+#if defined(__HIPCC__) || \
+    (defined(__CUDA_ARCH_LIST__) && __CUDA_ARCH_LIST__ >= 750)
+#define TENKAI_INDEXED_SCENE
+#endif
+
 namespace tenkai_f32 {
 using Scalar = float;
 constexpr bool has_ground = TPL_HAS_GROUND;
@@ -59,7 +66,7 @@ struct Environment {
   Range cylinders;
 };
 
-#ifdef __HIPCC__
+#ifdef TENKAI_INDEXED_SCENE
 struct BroadObject {
   Sphere bound;
   uint32_t index;
@@ -80,7 +87,7 @@ struct Scene {
   const Sphere* spheres;
   const Cylinder* cylinders;
   const Ground* grounds;
-#ifdef __HIPCC__
+#ifdef TENKAI_INDEXED_SCENE
   const BroadObject* broad_objects = nullptr;
   const ObstacleRange* broad_ranges = nullptr;
 #endif

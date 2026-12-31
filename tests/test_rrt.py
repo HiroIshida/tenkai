@@ -417,6 +417,20 @@ def test_cartesian_collision_grid_matches_indexed_pairs(
 
 
 @pytest.mark.gpu
+def test_grid_refines_adjacent_contacts_in_the_last_partial_word(
+    collision_only: CollisionBuild,
+) -> None:
+    touch = np.float32(0.05) + np.float32(0.125)
+    outside = np.nextafter(touch, np.float32(1))
+    x = np.resize([0, 1, outside, touch], 1025)
+    x[-3:] = [touch, outside, touch]
+    q = np.column_stack((x, np.zeros_like(x)))
+    scene = [sdf.Ground(-1), sdf.Sphere((0, 0, 0), 0.125)]
+    with collision_only.checker([scene] * 515) as checker:
+        np.testing.assert_array_equal(checker.collisions(q), np.tile(x <= touch, (515, 1)))
+
+
+@pytest.mark.gpu
 @pytest.mark.parametrize(
     "target", [sdf.Sphere((0.75, 0, 0), 0.25), sdf.Box((0.75, 0, 0), (0.5, 0.5, 0.5))]
 )
@@ -856,7 +870,7 @@ def test_union_specialization_matches_generic_paths(
     ):
         # Unreferenced environments must not prevent specialization; later solves
         # can introduce other types and then return to the original union.
-        for ids in ([0], [1, 2, 3, 0], [4, 5, 6, 0], list(range(9)), [1, 2, 3, 0]):
+        for ids in ([0], [1, 2, 3, 0], [4, 0], [4, 5, 6, 0], list(range(9)), [4, 0], [1, 2, 3, 0]):
             environment_ids = np.resize(np.asarray(ids, dtype=np.uint32), count)
             expected = generic.solve(starts, goals, environment_ids, seeds)
             result = actual.solve(starts, goals, environment_ids, seeds)

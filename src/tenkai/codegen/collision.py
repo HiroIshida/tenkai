@@ -238,16 +238,16 @@ class CollisionLeaves:
                 + "    if (collision) return true;\n    }\n"
                 for i in a
             )
-            gfx1201 = (
+            blocked = (
                 self.blocked_self_tests(a, b)
-                if len(a) * len(b) >= 64
+                if len(a) * len(b) >= 32
                 else "".join(
                     self.self_tile(rows, columns)
                     for rows in batched(a, 2)
                     for columns in batched(b, 4)
                 )
             )
-            tests = f"#if defined(__gfx1201__)\n{gfx1201}#else\n{generic}#endif\n"
+            tests = f"#ifdef TENKAI_GROUPED_COLLISION\n{blocked}#else\n{generic}#endif\n"
             # Recomputing poses inside the leaf keeps them out of the caller.
             self.define(name, [*a, *b], "", tests, set(self.cached_inputs))
         return self.call(name, [], body)
@@ -418,14 +418,14 @@ def link_collision_body(
     groups = list(batched(links, 2 if mode == WARP else 1))
     for i, ids in enumerate(groups):
         if mode == WARP:
-            body.lines.append("#if defined(__gfx1201__)\n")
+            body.lines.append("#ifdef TENKAI_GROUPED_COLLISION\n")
             # Defer the base pair so a blocked arm can reject the edge first.
             arm_first = groups[(i + 1) % len(groups)]
             group = {link: links[link] for link in arm_first}
-            _link_group(body, group, leaves, options, mode, gfx1201=True)
+            _link_group(body, group, leaves, options, mode, indexed=True)
             body.lines.append("#else\n")
         for link in ids:
-            _link_group(body, {link: links[link]}, leaves, options, mode, gfx1201=False)
+            _link_group(body, {link: links[link]}, leaves, options, mode, indexed=False)
         if mode == WARP:
             body.lines.append("#endif\n")
         # Both traversals rejoin at the same warp vote interval.
@@ -440,7 +440,7 @@ def _link_group(
     options: Options,
     mode: CollisionMode,
     *,
-    gfx1201: bool,
+    indexed: bool,
 ) -> None:
     with body.block("    {\n"):
         bounds = {}
@@ -455,7 +455,7 @@ def _link_group(
                     f"{{{center}, {number(bound.sphere.radius)}f}};\n"
                 )
 
-        mixed = gfx1201 and bool(bounds)
+        mixed = indexed and bool(bounds)
         if mixed:
             with body.block(
                 "    if ((Types & (tenkai_f32::BoxType | tenkai_f32::CylinderType)) "
@@ -471,7 +471,7 @@ def _link_group(
                     count = f"(Types & tenkai_f32::{primitive}Type ? {count} : 0)"
                 with body.block(
                     "#ifdef __CUDACC__\n    #pragma unroll 1\n#endif\n"
-                    f"    for (size_t i = 0; i < {count}; ++i) {{\n"
+                    f"    for (size_t i = 0; i != {count}; ++i) {{\n"
                 ):
                     body.lines.append(
                         f"    const auto& obstacle = scene.{field}"

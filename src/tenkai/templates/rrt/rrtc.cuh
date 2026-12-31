@@ -10,16 +10,21 @@
 #include "types.hpp"
 
 namespace tenkai_f32 {
-template <bool Shortcut>
-__host__ __device__ constexpr int rrtc_min_blocks() {
 #ifdef __HIPCC__
-  return Shortcut ? 6 : 9;
-#elif defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 890
-  return Shortcut ? 3 : 9;
-#elif defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 1200
-  return Shortcut ? 3 : 4;
+constexpr int shortcut_min_blocks = 6;
 #else
-  // Higher residency can spill the sphere batches.
+constexpr int shortcut_min_blocks = 3;
+#endif
+
+__host__ __device__ constexpr int rrtc_min_blocks(unsigned types) {
+#ifdef __HIPCC__
+  return 9;
+#elif defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 890
+  // Tighter launch bounds spill live sphere coordinates during edge checks.
+  return types == SphereType ? 6 : 8;
+#elif defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 1200
+  return 4;
+#else
   return 3;
 #endif
 }
@@ -183,7 +188,7 @@ __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
     }
     __syncwarp();
 
-#if defined(__gfx1201__)
+#if defined(__gfx1201__) || (defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800)
     constexpr uint32_t width = 32;
 #else
     const uint32_t unscanned =
@@ -296,7 +301,7 @@ extern "C" __global__ void tenkai_rrtc_prepare(
 
 template <unsigned Types = tenkai_f32::AllTypes>
 __global__
-__launch_bounds__(128, tenkai_f32::rrtc_min_blocks<false>()) void tenkai_rrtc(
+__launch_bounds__(128, tenkai_f32::rrtc_min_blocks(Types)) void tenkai_rrtc(
     const tenkai_f32::RrtProblem* problems,
     size_t problem_count,
     size_t worker_count,
@@ -348,7 +353,7 @@ __launch_bounds__(128, tenkai_f32::rrtc_min_blocks<false>()) void tenkai_rrtc(
 
 // Separate kernels keep shortcut collision checks from increasing the search
 // kernel's register requirements.
-__global__ void __launch_bounds__(128, tenkai_f32::rrtc_min_blocks<true>())
+__global__ void __launch_bounds__(128, tenkai_f32::shortcut_min_blocks)
     tenkai_shortcut(const tenkai_f32::RrtProblem* problems,
                     size_t problem_count,
                     tenkai_f32::RrtSpace space,

@@ -164,7 +164,7 @@ def test_self_collision_on_host(tmp_path: Path, optimization: Optimization, memb
 
 @pytest.mark.gpu
 @pytest.mark.parametrize("controls", [1, 3])
-@pytest.mark.parametrize("members", [1, 2, 12])
+@pytest.mark.parametrize("members", [1, 2, 6, 12])
 def test_self_collision_on_gpu(
     tmp_path: Path,
     controls: int,

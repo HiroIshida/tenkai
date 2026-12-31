@@ -1,6 +1,9 @@
 #ifndef tenkai_f32_BROAD_INCLUDED
 #define tenkai_f32_BROAD_INCLUDED
 #include "sdf.cuh"
+#if defined(__CUDACC__) && !defined(__HIPCC__)
+#include <cuda_fp16.h>
+#endif
 
 #if defined(__gfx1201__)
 // Keep contact-boundary queries on the same compiled FP32 predicate.
@@ -10,11 +13,23 @@
 #endif
 
 namespace tenkai_f32 {
-#ifdef __HIPCC__
+#ifdef TENKAI_INDEXED_SCENE
 constexpr int lattice_digits = 11;
+#ifdef __HIPCC__
+using Coordinates = _Float16 __attribute__((ext_vector_type(4)));
+#else
+using Coordinates = uint2;
+
+__host__ __device__ inline unsigned half_pair(float x, float y) {
+  const __half2 pair = __floats2half2_rn(x, y);
+  unsigned bits;
+  memcpy(&bits, &pair, sizeof(bits));
+  return bits;
+}
+#endif
 
 struct alignas(16) SphereKey {
-  _Float16 xyzw[4];
+  Coordinates xyzw;
   float bias;
   unsigned interval;
 };
@@ -39,10 +54,21 @@ __host__ __device__ inline SphereKey sphere_key(Sphere s,
   constexpr int limit = 1 << lattice_digits;
   if (fabsf(x) <= limit && fabsf(y) <= limit && fabsf(z) <= limit &&
       r <= limit && h <= limit) {
-    return {
-        {_Float16(x), _Float16(y), _Float16(Projected ? 0.f : z), _Float16(r)},
-        0.5f * (x * x + y * y + (Projected ? 0.f : z * z) - r * r),
-        Projected ? height_interval(int(z), int(h)) : 0};
+    const float depth = Projected ? 0.f : z;
+#if defined(__gfx1201__)
+    // Lattice coordinates are exact in FP16, so packed RTZ loses no bits.
+    const auto xy = __builtin_amdgcn_cvt_pkrtz(x, y);
+    const auto zr = __builtin_amdgcn_cvt_pkrtz(depth, r);
+    const auto values = __builtin_bit_cast(
+        Coordinates, __builtin_shufflevector(xy, zr, 0, 1, 2, 3));
+#elif defined(__HIPCC__)
+    const Coordinates values{_Float16(x), _Float16(y), _Float16(depth),
+                             _Float16(r)};
+#else
+    const Coordinates values{half_pair(x, y), half_pair(depth, r)};
+#endif
+    return {values, 0.5f * (x * x + y * y + depth * depth - r * r),
+            Projected ? height_interval(int(z), int(h)) : 0};
   }
   return {{}, -INFINITY, height_interval(0, limit)};
 }
@@ -53,15 +79,17 @@ struct Center {
 };
 
 // Enclose both separate FP32 operations and a compiler-contracted FMA.
-// The nonnegative error sums allow headroom for their own rounding and FTZ.
 struct Estimate {
   float value, error;
   __device__ Estimate(float v, float e = 0) : value(v), error(e) {}
 };
+// Each evaluation can round by half an ulp. Only the nonnegative error
+// sums need extra headroom for their own rounding and flushed subnormals.
+constexpr float rounding = 0x1p-23f;
 constexpr float slack = 0x1p-20f;
 __device__ inline Estimate operator+(Estimate a, Estimate b) {
   return {a.value + b.value,
-          (a.error + b.error + slack * (fabsf(a.value) + fabsf(b.value))) *
+          (a.error + b.error + rounding * (fabsf(a.value) + fabsf(b.value))) *
                   (1.f + slack) +
               0x1p-122f};
 }
@@ -72,7 +100,7 @@ __device__ inline Estimate operator*(Estimate a, Estimate b) {
   float value = a.value * b.value;
   float error =
       fabsf(a.value) * b.error + fabsf(b.value) * a.error + a.error * b.error;
-  return {value, (error + slack * fabsf(value)) * (1.f + slack) + 0x1p-122f};
+  return {value, (error + rounding * fabsf(value)) * (1.f + slack) + 0x1p-122f};
 }
 __device__ inline Center center(Estimate x, Estimate y, Estimate z) {
   const float expanded =
@@ -89,7 +117,9 @@ __device__ inline Sphere envelope(Center c, float radius) {
 
 #endif
 
-#if defined(__gfx1201__)
+#if defined(__gfx1201__) || \
+    (defined(__CUDACC__) && defined(TENKAI_INDEXED_SCENE))
+#define TENKAI_GROUPED_COLLISION
 struct CenterBounds {
   Vec3 lo, hi;
 };
@@ -111,9 +141,13 @@ __device__ inline float axis_gap(float alo, float ahi, float blo, float bhi) {
 }
 
 __device__ inline float lower_squared_norm(float x, float y, float z) {
-  // Rounding the nonnegative gaps down preserves the separation lower bound.
+#ifdef __HIPCC__
+  // Truncating displacements toward zero keeps the dot product conservative.
   const auto xy = __builtin_amdgcn_cvt_pkrtz(x, y);
   return __builtin_amdgcn_fdot2(xy, xy, z * z, false);
+#else
+  return x * x + y * y + z * z;
+#endif
 }
 
 __device__ inline bool near_blocks(CenterBounds a,
