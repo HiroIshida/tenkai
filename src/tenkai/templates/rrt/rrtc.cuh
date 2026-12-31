@@ -56,11 +56,9 @@ __device__ __forceinline__ void rrtc_check_edge(RrtCandidate& candidate,
     if (sample < checks) {
       const uint32_t step = uint32_t(sample) + (reverse ? 0 : 1);
       const Scalar* parent = nodes + size_t(candidate.parent) * rrt_dimension;
-      const Scalar* from = reverse ? candidate.q : parent;
-      const Scalar* to = reverse ? parent : candidate.q;
-
-      hit = rrt_sample_collision<Types>(from, to, step, candidate.steps,
-                                        problem, space, scene, mask);
+      hit = rrt_sample_collision<Types>(parent, candidate.q, step,
+                                        candidate.steps, problem, space, scene,
+                                        mask, reverse);
     }
 
     if (__any_sync(0xffffffffu, hit)) {
@@ -159,7 +157,12 @@ __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
     } else {
       uint64_t base =
           problem.seed + uint64_t(round) * UINT64_C(0xd1342543de82ef95);
-      const bool biased = uniform01(base) < config.goal_bias;
+      bool biased = false;
+      if (config.goal_bias == 0) {
+        advance_rng(base);
+      } else {
+        biased = uniform01(base) < config.goal_bias;
+      }
       const Scalar* bias_target =
           active == RrtTree::Start ? problem.goal : problem.start;
 
@@ -180,11 +183,11 @@ __device__ __forceinline__ void rrtc_search(const RrtProblem* problems,
     }
     __syncwarp();
 
+#if defined(__gfx1201__)
+    constexpr uint32_t width = 32;
+#else
     const uint32_t unscanned =
         result.node_count - (connecting ? candidate.nearest.scanned : 0);
-#if defined(__gfx1201__)
-    const uint32_t width = unscanned < 2 ? 1 : 32;
-#else
     const uint32_t width = unscanned < 32 ? 1 : 32;
 #endif
     if (lane < width) {

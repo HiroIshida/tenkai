@@ -117,7 +117,8 @@ __device__ __forceinline__ bool rrt_sample_collision(const Scalar* from,
                                                      const RrtProblem& problem,
                                                      const RrtSpace& space,
                                                      Scene scene,
-                                                     unsigned mask) {
+                                                     unsigned mask,
+                                                     bool reverse = false) {
   const Scalar ratio = Scalar(step) / Scalar(steps);
   const uint32_t controls[rrt_dimension] = {TPL_CONTROLS};
   Scalar full[rrt_fk_dof];
@@ -125,42 +126,43 @@ __device__ __forceinline__ bool rrt_sample_collision(const Scalar* from,
     full[d] = space.reference[d];
   }
   for (uint32_t d = 0; d < rrt_dimension; ++d) {
-    Scalar q;
-    if (step == steps) {
-      q = to[d];
-    } else if (step == 0) {
-      q = from[d];
-    } else {
-      q = from[d] + ratio * (to[d] - from[d]);
-    }
-    full[controls[d]] = q;
+    // Selecting pointers would merge global and shared loads on reverse edges.
+    const Scalar a = from[d], b = to[d];
+    const Scalar start = reverse ? b : a, end = reverse ? a : b;
+    full[controls[d]] = step == steps ? end
+                        : step == 0   ? start
+                                      : start + ratio * (end - start);
   }
 
   return tenkai_collision_moving<true, Types>(full, scene,
                                               problem.environment_id, mask);
 }
 
-template <typename Real>
-__device__ inline Real rrt_segments(const Scalar* a,
-                                    const Scalar* b,
-                                    const RrtSpace& space) {
-  Real norm = 0;
+template <typename Component>
+__device__ inline uint32_t rrt_step_count(RrtNorm norm, Component scaled) {
+  Scalar value = 0;
   for (uint32_t d = 0; d < rrt_dimension; ++d) {
-    const Real scaled =
-        fabs(Real(b[d]) - Real(a[d])) / Real(space.resolution[d]);
-    norm =
-        space.norm == RrtNorm::L2 ? norm + scaled * scaled : fmax(norm, scaled);
+#if defined(__gfx1201__)
+    // Match scalar gfx1201 rounding at integer step boundaries. The second
+    // square is rounded before the first is fused into the sum.
+    const Scalar x = scaled(rrt_dimension > 1 && d < 2 ? d ^ 1 : d);
+    value = norm == RrtNorm::L2 ? fmaf(x, x, value) : fmaxf(value, x);
+#else
+    const Scalar x = scaled(d);
+    value = norm == RrtNorm::L2 ? value + x * x : fmaxf(value, x);
+#endif
   }
-  if (space.norm == RrtNorm::L2) {
-    norm = sqrt(norm);
-  }
-  return fmax(Real(1), ceil(norm));
+  if (norm == RrtNorm::L2)
+    value = sqrtf(value);
+  return static_cast<uint32_t>(fmaxf(1.f, ceilf(value)));
 }
 
 __device__ inline uint32_t rrt_steps(const Scalar* a,
                                      const Scalar* b,
                                      const RrtSpace& space) {
-  return static_cast<uint32_t>(rrt_segments<Scalar>(a, b, space));
+  return rrt_step_count(space.norm, [&](uint32_t d) {
+    return fabsf(b[d] - a[d]) / space.resolution[d];
+  });
 }
 
 __device__ inline Scalar rrt_squared_distance(const Scalar* a,
@@ -177,9 +179,14 @@ __device__ inline unsigned int rrt_group_mask(uint32_t width) {
   return (0xffffffffu >> (32 - width)) << ((threadIdx.x % 32) & ~(width - 1));
 }
 
-// Width is a power of two in [1, 32]; every lane in the aligned group
-// participates. Each lane owns its cache value; only lane zero receives the
-// reduced answer.
+#if defined(__gfx1201__)
+#if __has_builtin(__builtin_amdgcn_wave_reduce_min_u32)
+#define TENKAI_RRT_WAVE_MIN
+#endif
+#endif
+
+// Width is a power of two in [1, 32]. The shuffle fallback only produces a
+// result in the first lane of each aligned group.
 __device__ inline void rrt_nearest(const Scalar* q,
                                    const Scalar* nodes,
                                    uint32_t snapshot_size,
@@ -193,20 +200,34 @@ __device__ inline void rrt_nearest(const Scalar* q,
 
   // With an unchanged target and tree, only appended nodes can improve the
   // answer.
+#if defined(__gfx1201__)
+#pragma unroll 2
+#endif
   for (uint64_t n = uint64_t(nearest.scanned) + lane; n < snapshot_size;
        n += width) {
-    if (trees && trees[n] != tree) {
+    // Let the wave issue the coordinate loads without waiting for the tree tag.
+    const bool eligible = trees[n] == tree;
+    if (width == 1 && !eligible)
       continue;
-    }
-
     const Scalar distance =
         rrt_squared_distance(nodes + size_t(n) * rrt_dimension, q);
-    if (distance < best_distance) {
+    if (distance < best_distance && eligible) {
       best_distance = distance;
       best_node = uint32_t(n);
     }
   }
 
+#ifdef TENKAI_RRT_WAVE_MIN
+  if (width == 32) {
+    // Nonnegative squared distances have the same ordering as their FP32 bits.
+    const uint32_t bits = float_encoding(best_distance);
+    const uint32_t minimum = __builtin_amdgcn_wave_reduce_min_u32(bits, 0);
+    const uint32_t node = __builtin_amdgcn_wave_reduce_min_u32(
+        bits == minimum ? best_node : UINT32_MAX, 0);
+    nearest = {node, snapshot_size, encoded_float(minimum)};
+    return;
+  }
+#endif
   if (width > 1) {
     const unsigned int mask = rrt_group_mask(width);
     for (uint32_t offset = width / 2; offset; offset /= 2) {
@@ -227,36 +248,45 @@ __device__ inline void rrt_nearest(const Scalar* q,
   nearest = {best_node, snapshot_size, best_distance};
 }
 
+template <uint32_t Width>
 __device__ inline void rrt_steer(RrtCandidate& candidate,
                                  const Scalar* parent,
                                  Scalar best_distance,
                                  const RrtSpace& space,
                                  double step_size) {
-  if (step_size == 1.0) {
-    candidate.reaches_target &= best_distance <= 1.0f;
-    if (best_distance > 1.0f) {
-      const Scalar ratio = __frsqrt_rn(best_distance);
-      for (uint32_t d = 0; d < rrt_dimension; ++d) {
-        candidate.q[d] = parent[d] + ratio * (candidate.q[d] - parent[d]);
-      }
-    }
-  } else {
-    const Scalar distance = sqrtf(best_distance);
-    candidate.reaches_target &= distance <= Scalar(step_size);
-    if (distance > Scalar(step_size)) {
-      const Scalar ratio = Scalar(step_size) / distance;
-      for (uint32_t d = 0; d < rrt_dimension; ++d) {
-        candidate.q[d] = parent[d] + ratio * (candidate.q[d] - parent[d]);
-      }
-    }
-  }
+  const uint32_t lane = threadIdx.x & (Width - 1);
+  const bool unit = step_size == 1.0;
+  const Scalar distance = unit ? best_distance : sqrtf(best_distance);
+  const bool reached = distance <= Scalar(step_size);
+  const Scalar ratio = reached ? 1.f
+                       : unit  ? __frsqrt_rn(best_distance)
+                               : Scalar(step_size) / distance;
 
   bool moved = false;
-  for (uint32_t d = 0; d < rrt_dimension; ++d) {
-    moved |= candidate.q[d] != parent[d];
+  Scalar scaled = 0;
+  for (uint32_t d = lane; d < rrt_dimension; d += Width) {
+    const Scalar a = parent[d], b = candidate.q[d];
+    const Scalar next = reached ? b : a + ratio * (b - a);
+    candidate.q[d] = next;
+    moved |= next != a;
+    if (Width == 32)
+      scaled = fabsf(next - a) / space.resolution[d];
   }
-  candidate.blocked = !moved;
-  candidate.steps = moved ? rrt_steps(parent, candidate.q, space) : 0;
+
+  uint32_t steps;
+  if (Width == 32) {
+    moved = __any_sync(0xffffffffu, moved);
+    steps = rrt_step_count(space.norm, [=](uint32_t d) {
+      return __shfl_sync(0xffffffffu, scaled, d);
+    });
+  } else {
+    steps = rrt_steps(parent, candidate.q, space);
+  }
+  if (lane == 0) {
+    candidate.reaches_target &= reached;
+    candidate.blocked = !moved;
+    candidate.steps = moved ? steps : 0;
+  }
 }
 
 // Parallel callers share candidate/cache and initialize them before the group
@@ -266,8 +296,8 @@ __device__ inline void rrt_extend(RrtCandidate& candidate,
                                   uint32_t snapshot_size,
                                   const RrtSpace& space,
                                   double step_size,
-                                  const RrtTree* trees = nullptr,
-                                  RrtTree tree = RrtTree::Start,
+                                  const RrtTree* trees,
+                                  RrtTree tree,
                                   RrtNearestCache* cache = nullptr,
                                   uint32_t width = 1) {
   RrtNearestCache nearest = cache ? *cache : RrtNearestCache{0, 0, INFINITY};
@@ -278,18 +308,31 @@ __device__ inline void rrt_extend(RrtCandidate& candidate,
     __syncwarp(rrt_group_mask(width));
   }
 
-  if ((threadIdx.x & (width - 1)) == 0) {
-    if (cache) {
+  const bool leader = (threadIdx.x & (width - 1)) == 0;
+  if (leader) {
+    if (cache)
       *cache = nearest;
-    }
     candidate.parent = nearest.node;
-    rrt_steer(candidate, nodes + size_t(nearest.node) * rrt_dimension,
-              nearest.squared_distance, space, step_size);
+  }
+
+#ifdef TENKAI_RRT_WAVE_MIN
+  const bool parallel = width == 32 && rrt_dimension <= 32;
+#else
+  constexpr bool parallel = false;
+#endif
+  const Scalar* parent = nodes + size_t(nearest.node) * rrt_dimension;
+  if (parallel) {
+    rrt_steer<32>(candidate, parent, nearest.squared_distance, space,
+                  step_size);
+  } else if (leader) {
+    rrt_steer<1>(candidate, parent, nearest.squared_distance, space, step_size);
   }
   if (width > 1) {
     __syncwarp(rrt_group_mask(width));
   }
 }
+
+#undef TENKAI_RRT_WAVE_MIN
 
 __device__ inline uint32_t rrt_append(const Scalar* q,
                                       uint32_t parent,

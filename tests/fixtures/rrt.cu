@@ -201,14 +201,15 @@ __global__ void check_distance_precision(double* output) {
     m::RrtSpace space{};
     space.resolution[0] = space.resolution[1] = Scalar(1e6);
     const Scalar nodes[] = {Scalar(4e6), 0, Scalar(3e6), 0};
+    const m::RrtTree trees[] = {m::RrtTree::Start, m::RrtTree::Start};
     m::RrtCandidate candidate{};
-    m::rrt_extend(candidate, nodes, 2, space, 1e6);
+    m::rrt_extend(candidate, nodes, 2, space, 1e6, trees, m::RrtTree::Start);
     output[3] = candidate.parent;
     output[4] = candidate.q[0];
     candidate.q[0] = Scalar(1e6);
     candidate.q[1] = 0;
     space.resolution[0] = space.resolution[1] = Scalar(1e-6);
-    m::rrt_extend(candidate, zero, 1, space, 1e-6);
+    m::rrt_extend(candidate, zero, 1, space, 1e-6, trees, m::RrtTree::Start);
     output[5] = candidate.q[0];
 }
 
@@ -261,6 +262,21 @@ __global__ void check_warp_nearest(m::RrtSpace space) {
     __shared__ Scalar nodes[capacity * m::rrt_dimension];
     __shared__ Tree trees[capacity];
     __shared__ m::RrtCandidate candidate;
+#if defined(__gfx1201__)
+    // Reversing the first two products in the FP32 sum gives 51 steps.
+    if (threadIdx.x == 0) {
+        nodes[0] = nodes[1] = 0;
+        trees[0] = Tree::Start;
+        candidate.q[0] = 0.00044990247f;
+        candidate.q[1] = 0.9999999f;
+        candidate.reaches_target = true;
+    }
+    __syncwarp();
+    space.resolution[0] = space.resolution[1] = 0.02f;
+    m::rrt_extend(candidate, nodes, 1, space, 2.0, trees, Tree::Start, nullptr, 32);
+    assert(candidate.steps == 50);
+    __syncwarp();
+#endif
     for (Scalar scale : {Scalar(1), Scalar(1e-6), Scalar(1e6)}) {
         for (uint32_t d = 0; d < m::rrt_dimension; ++d) space.resolution[d] = Scalar(0.025) * scale;
         for (uint32_t n = threadIdx.x; n < capacity; n += 32) {
@@ -279,18 +295,15 @@ __global__ void check_warp_nearest(m::RrtSpace space) {
                 for (bool cached : {false, true}) {
                     if (threadIdx.x == 0) candidate.nearest = {0, 0, INFINITY};
                     __syncwarp();
-                    uint32_t scanned = 0;
-                    for (uint32_t snapshot : {2u, 2u, 31u, 32u, 64u, 65u, 96u, 128u, 160u, capacity}) {
-                        const uint32_t width = snapshot - (cached ? scanned : 0) < 2 ? 1 : 32;
+                    for (uint32_t snapshot : {2u, 2u, 31u, 32u, 33u, 64u, 65u, 96u, 128u, 160u, capacity}) {
                         if (threadIdx.x == 0) {
                             candidate.q[0] = target;
                             candidate.q[1] = 0;
                             candidate.reaches_target = true;
                         }
                         __syncwarp();
-                        if (threadIdx.x < width)
-                            m::rrt_extend(candidate, nodes, snapshot, space, double(scale) * 0.25,
-                                          trees, tree, cached ? &candidate.nearest : nullptr, width);
+                        m::rrt_extend(candidate, nodes, snapshot, space, double(scale) * 0.25,
+                                      trees, tree, cached ? &candidate.nearest : nullptr, 32);
                         __syncwarp();
                         if (threadIdx.x == 0) {
                             m::RrtCandidate reference{};
@@ -314,7 +327,6 @@ __global__ void check_warp_nearest(m::RrtSpace space) {
                             if (query == 0 && tree == Tree::Goal && snapshot >= 32)
                                 assert(reference.parent == (snapshot <= 65 ? 31u : 65u));
                         }
-                        scanned = snapshot;
                         __syncwarp();
                     }
                 }

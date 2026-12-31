@@ -415,10 +415,13 @@ def link_collision_body(
         if link not in geometry.rules.self_only_links:
             links.setdefault(link, []).append(index)
 
-    for ids in batched(links, 2 if mode == WARP else 1):
+    groups = list(batched(links, 2 if mode == WARP else 1))
+    for i, ids in enumerate(groups):
         if mode == WARP:
             body.lines.append("#if defined(__gfx1201__)\n")
-            group = {link: links[link] for link in ids}
+            # Defer the base pair so a blocked arm can reject the edge first.
+            arm_first = groups[(i + 1) % len(groups)]
+            group = {link: links[link] for link in arm_first}
             _link_group(body, group, leaves, options, mode, gfx1201=True)
             body.lines.append("#else\n")
         for link in ids:
