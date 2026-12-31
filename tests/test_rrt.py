@@ -417,6 +417,29 @@ def test_cartesian_collision_grid_matches_indexed_pairs(
 
 
 @pytest.mark.gpu
+@pytest.mark.parametrize(
+    "target", [sdf.Sphere((0.75, 0, 0), 0.25), sdf.Box((0.75, 0, 0), (0.5, 0.5, 0.5))]
+)
+def test_grid_finds_contacts_across_obstacle_mask_boundaries(
+    collision_only: CollisionBuild, target: sdf.Sphere | sdf.Box
+) -> None:
+    ground = sdf.Ground(-1)
+    other = sdf.Sphere((0.25, 0, 0), 0.05)
+    # The third pose is outside the integer grid but still touches the target.
+    q = np.array([[0.25, 0], [0.75, 0], [1.03125, 0], [2, 0]])
+    scenes: list[list[sdf.CollisionObject]] = [[ground], [ground, other]]
+    expected = [[0, 0, 0, 0], [1, 0, 0, 0]]
+    for index in (0, 31, 32, 33, 63, 64):
+        scenes.append([ground, *([other] * index), target])
+        expected.append([int(index > 0), 1, 1, 0])
+
+    with collision_only.checker(scenes * 16) as checker:
+        np.testing.assert_array_equal(
+            checker.collisions(np.tile(q, (1024, 1))), np.tile(expected, (16, 1024))
+        )
+
+
+@pytest.mark.gpu
 def test_grid_contacts_at_the_coordinate_limit(
     tmp_path: Path, gpu_backend: Backend, gpu_arch: str
 ) -> None:

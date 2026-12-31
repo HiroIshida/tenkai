@@ -107,21 +107,24 @@ __device__ inline Decision contact(const Shape& shape,
 }
 
 template <class Shape>
-__device__ inline Decision classify_link(const Shape& shape,
-                                         float extent,
-                                         const Robot& pose,
-                                         unsigned link) {
-  const Group group = groups[link];
-  const Decision broad =
-      group.end - group.begin == 1
-          ? Hit
-          : contact(shape, extent, pose.bounds[link], group.radius);
-  if (broad == Clear)
-    return Clear;
-  for (unsigned j = group.begin; j < group.end; ++j) {
-    const Decision member = contact(shape, extent, pose.members[j], radii[j]);
-    if (member != Clear)
-      return broad == Hit ? member : Recheck;
+__device__ inline Decision classify_links(const Shape& shape,
+                                          float extent,
+                                          const Robot& pose,
+                                          unsigned links) {
+  for (; links; links &= links - 1) {
+    const unsigned link = __ffs(links) - 1;
+    const Group group = groups[link];
+    const Decision broad =
+        group.end - group.begin == 1
+            ? Hit
+            : contact(shape, extent, pose.bounds[link], group.radius);
+    if (broad == Clear)
+      continue;
+    for (unsigned j = group.begin; j < group.end; ++j) {
+      const Decision member = contact(shape, extent, pose.members[j], radii[j]);
+      if (member != Clear)
+        return broad == Hit ? member : Recheck;
+    }
   }
   return Clear;
 }
@@ -130,29 +133,31 @@ template <bool Projected>
 __device__ inline Decision classify(const Robot& pose,
                                     Scene scene,
                                     uint32_t id,
-                                    unsigned candidates) {
+                                    uint64_t candidates) {
   if (has_ground && scene.grounds[id].height != scene.grounds[0].height)
     return Recheck;
   if (pose.base_hit)
     return Hit;
   const Range range = objects<Projected>(scene, id);
-  while (candidates) {
-    const unsigned link = __ffs(candidates) - 1;
-    candidates &= candidates - 1;
-    for (size_t i = range.offset; i < range.offset + range.count; ++i) {
+  const uint32_t links = uint32_t(candidates);
+  // Obstacles 32 slots apart share a bit. Check every slot it represents.
+  for (unsigned mask = candidates >> 32; mask; mask &= mask - 1) {
+    for (size_t k = __ffs(mask) - 1; k < range.count; k += 32) {
+      const size_t i = range.offset + k;
       Decision result;
       if (Projected) {
         const BroadObject object = scene.broad_objects[i];
         const float extent = object.bound.radius + object.half_height;
         if (object.type == BoxType)
-          result = classify_link(scene.boxes[object.index], extent, pose, link);
-        else if (object.type == CylinderType)
           result =
-              classify_link(scene.cylinders[object.index], extent, pose, link);
+              classify_links(scene.boxes[object.index], extent, pose, links);
+        else if (object.type == CylinderType)
+          result = classify_links(scene.cylinders[object.index], extent, pose,
+                                  links);
         else
-          result = classify_link(object.bound, 0.f, pose, link);
+          result = classify_links(object.bound, 0.f, pose, links);
       } else {
-        result = classify_link(scene.spheres[i], 0.f, pose, link);
+        result = classify_links(scene.spheres[i], 0.f, pose, links);
       }
       if (result != Clear)
         return result;
@@ -160,6 +165,7 @@ __device__ inline Decision classify(const Robot& pose,
   }
   return Clear;
 }
+
 using Fragment = _Float16 __attribute__((ext_vector_type(8)));
 using Sums = float __attribute__((ext_vector_type(8)));
 
@@ -196,8 +202,11 @@ __global__ void evaluate(const Robot* poses,
   size_t ns = id < environments ? range.count : 0;
   for (unsigned delta = 8; delta; delta /= 2)
     ns = max(ns, __shfl_xor(ns, delta));
-  unsigned candidates[8]{};
+
+  // A mask per link would need up to 32 registers per pose/environment pair.
+  uint64_t candidates[8]{};
   for (size_t k = 0; k < ns; ++k) {
+    const uint64_t obstacle_bit = uint64_t{1} << (32 + k % 32);
     const SphereKey a = id < environments && k < range.count
                             ? obstacles[range.offset + k]
                             : SphereKey{{}, INFINITY};
@@ -209,6 +218,8 @@ __global__ void evaluate(const Robot* poses,
       if (Projected)
         intervals[i] = __shfl(a.interval, (lane / 16) * 8 + i);
     }
+    // Unrolling keeps multiple links' WMMA operands live at once.
+#pragma unroll 1
     for (unsigned link = 0; link < link_count; ++link) {
       const SphereKey b = pose.base_hit ? SphereKey{} : pose.keys[link];
       const Sums dot = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(
@@ -219,7 +230,7 @@ __global__ void evaluate(const Robot* poses,
         if (!(biases[i] + b.bias > 2.f * dot[i]) &&
             (!Projected ||
              ((intervals[i] + b.interval) & 0x80008000u) == 0x80008000u))
-          candidates[i] |= 1u << link;
+          candidates[i] |= obstacle_bit | (1u << link);
     }
   }
   if (p < chunk) {
