@@ -4,6 +4,7 @@
 #if defined(__HIPCC__) && TPL_LINK_COUNT > 0 && TPL_LINK_COUNT <= 32
 #define TENKAI_HAS_COLLISION_GRID 1
 #include <algorithm>
+#include <type_traits>
 
 #include "../scene.cuh"
 
@@ -32,17 +33,19 @@ __global__ void prepare(const float* configurations,
                         Scene scene,
                         float scale,
                         Robot* poses) {
-  const unsigned i = blockIdx.x * blockDim.x + threadIdx.x;
+  // Small batches leave most CUs idle if each wave does both traversals.
+  const unsigned i = (blockIdx.x / 2) * blockDim.x + threadIdx.x;
   if (i >= count)
     return;
   const float* q =
       TPL_FK_DOF ? configurations + size_t(i) * TPL_FK_DOF : configurations;
   Robot& pose = poses[i];
-  const Scene base{&empty_environment, nullptr, nullptr, nullptr,
-                   scene.grounds};
-  pose.base_hit = tenkai_collision_one(q, base, 0);
-  if (pose.base_hit)
+  if (blockIdx.x % 2 == 0) {
+    const Scene base{&empty_environment, nullptr, nullptr, nullptr,
+                     scene.grounds};
+    pose.base_hit = tenkai_collision_one(q, base, 0);
     return;
+  }
   /* TPL_CENTERS */
   for (unsigned l = 0; l < link_count; ++l) {
     const Sphere ball = envelope(pose.bounds[l], groups[l].radius);
@@ -54,14 +57,13 @@ __global__ void prepare(const float* configurations,
 }
 
 #if defined(__gfx1201__)
-template <bool Projected>
-__device__ inline Range objects(Scene scene, size_t id) {
-  const Environment env = scene.environments[id];
-  return Projected
-             ? Range{scene.broad_ranges[id].offset,
-                     env.boxes.count + env.spheres.count + env.cylinders.count}
-             : env.spheres;
-}
+// Each lane holds eight pairs. Keep both masks in one register when possible.
+using Mask = std::conditional_t<(link_count <= 16), uint32_t, uint64_t>;
+constexpr unsigned mask_width = link_count <= 16 ? 16 : 32;
+struct Candidate {
+  unsigned cell;
+  Mask mask;
+};
 
 __device__ inline Decision compare_distance(float squared,
                                             float radius,
@@ -156,17 +158,12 @@ __device__ inline Decision classify_links(const Shape& shape,
 template <bool Projected>
 __device__ inline Decision classify(const Robot& pose,
                                     Scene scene,
-                                    uint32_t id,
-                                    uint64_t candidates) {
-  if (has_ground && scene.grounds[id].height != scene.grounds[0].height)
-    return Recheck;
-  if (pose.base_hit)
-    return Hit;
-  const Range range = objects<Projected>(scene, id);
-  const uint32_t links = uint32_t(candidates);
-  // Obstacles 32 slots apart share a bit. Check every slot it represents.
-  for (unsigned mask = candidates >> 32; mask; mask &= mask - 1) {
-    for (size_t k = __ffs(mask) - 1; k < range.count; k += 32) {
+                                    Range range,
+                                    Mask candidates) {
+  const unsigned links = candidates & ((Mask{1} << mask_width) - 1);
+  // Check every obstacle represented by a shared bit in a long row.
+  for (unsigned mask = candidates >> mask_width; mask; mask &= mask - 1) {
+    for (size_t k = __ffs(mask) - 1; k < range.count; k += mask_width) {
       const size_t i = range.offset + k;
       const BroadObject object =
           Projected ? scene.broad_objects[i]
@@ -189,11 +186,9 @@ __device__ inline Decision classify(const Robot& pose,
 using Fragment = _Float16 __attribute__((ext_vector_type(8)));
 using Sums = float __attribute__((ext_vector_type(8)));
 
-__device__ inline Fragment fragment(SphereKey key, unsigned lane) {
+__device__ inline Fragment fragment(SphereKey key) {
   Fragment f{};
-  if (lane < 16)
-    for (unsigned i = 0; i < 4; ++i)
-      f[i] = key.xyzw[i];
+  memcpy(&f, key.xyzw, sizeof(key.xyzw));
   return f;
 }
 #endif
@@ -201,6 +196,7 @@ __device__ inline Fragment fragment(SphereKey key, unsigned lane) {
 template <bool Projected>
 __global__ void evaluate(const Robot* poses,
                          Scene scene,
+                         const GridRow* rows,
                          const SphereKey* obstacles,
                          unsigned count,
                          unsigned chunk,
@@ -208,29 +204,25 @@ __global__ void evaluate(const Robot* poses,
                          unsigned environments,
                          unsigned char* flags) {
 #if defined(__gfx1201__)
-  const size_t tile = (size_t(blockIdx.x) * blockDim.x + threadIdx.x) / 32;
   const unsigned pose_tiles = (chunk + 15) / 16;
-  const size_t base = (tile / pose_tiles) * 16;
-  if (base >= environments)
-    return;
-  const unsigned lane = threadIdx.x % 32, column = lane % 16;
-  const unsigned p = (tile % pose_tiles) * 16 + column;
+  const unsigned base = (blockIdx.x / pose_tiles) * 16;
+  const unsigned first_pose = (blockIdx.x % pose_tiles) * 16;
+  const unsigned lane = threadIdx.x, column = lane % 16;
+  const unsigned p = first_pose + column;
   const Robot& pose = poses[p < chunk ? p : chunk - 1];
-  const size_t id = base + column;
-  const size_t valid_id = id < environments ? id : environments - 1;
-  const Range range = objects<Projected>(scene, valid_id);
-  size_t ns = id < environments ? range.count : 0;
-  for (unsigned delta = 8; delta; delta /= 2)
-    ns = max(ns, __shfl_xor(ns, delta));
+  const GridRow row =
+      base + column < environments ? rows[base + column] : GridRow{};
+  const size_t ns = __shfl(row.objects.count, 0);
 
-  // A mask per link would need up to 32 registers per pose/environment pair.
-  uint64_t candidates[8]{};
+  Mask candidates[8]{};
   for (size_t k = 0; k < ns; ++k) {
-    const uint64_t obstacle_bit = uint64_t{1} << (32 + k % 32);
-    const SphereKey a = id < environments && k < range.count
-                            ? obstacles[range.offset + k]
+    const Mask obstacle_bit = Mask{1} << (mask_width + k % mask_width);
+    const SphereKey a = k < row.objects.count
+                            ? obstacles[row.objects.offset + k]
                             : SphereKey{{}, INFINITY};
-    const Fragment af = fragment(a, lane);
+    // Lanes 16..31 supply K=8..15. Zeroing A alone cancels that half of
+    // every product, so the inner loop can use B's packed coordinates as is.
+    const Fragment af = lane < 16 ? fragment(a) : Fragment{};
     float biases[8];
     unsigned intervals[8];
     for (unsigned i = 0; i < 8; ++i) {
@@ -238,28 +230,49 @@ __global__ void evaluate(const Robot* poses,
       if (Projected)
         intervals[i] = __shfl(a.interval, (lane / 16) * 8 + i);
     }
-    // Unrolling keeps multiple links' WMMA operands live at once.
-#pragma unroll 1
+    // Overlap two link loads without keeping the entire robot in registers.
+#pragma unroll 2
     for (unsigned link = 0; link < link_count; ++link) {
-      const SphereKey b = pose.base_hit ? SphereKey{} : pose.keys[link];
+      const SphereKey b = pose.keys[link];
       const Sums dot = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(
-          af, fragment(b, lane), Sums{});
+          af, fragment(b), Sums{});
       // Four integer products sum to at most 4*2048^2 = 2^24 in magnitude,
-      // so the dot is exact. Rounding a bias sum <= 2*dot cannot exceed it.
+      // so the dot is exact. Rounding a bias sum <= dot cannot exceed it.
       for (unsigned i = 0; i < 8; ++i)
-        if (!(biases[i] + b.bias > 2.f * dot[i]) &&
+        if (!(biases[i] + b.bias > dot[i]) &&
             (!Projected ||
              ((intervals[i] + b.interval) & 0x80008000u) == 0x80008000u))
           candidates[i] |= obstacle_bit | (1u << link);
     }
   }
-  if (p < chunk) {
-    for (unsigned i = 0; i < 8; ++i) {
-      const size_t e = base + (lane / 16) * 8 + i;
-      if (e < environments)
-        flags[e * count + offset + p] =
-            classify<Projected>(pose, scene, e, candidates[i]);
+  // One wave owns the tile. Compact sparse hits so the shape tests run
+  // with full waves instead of eight independent sets of active lanes.
+  __shared__ Candidate queue[16 * 16];
+  unsigned total = 0;
+  for (unsigned i = 0; i < 8; ++i) {
+    const unsigned r = (lane / 16) * 8 + i;
+    const unsigned env = __shfl(row.environment, r);
+    const bool different = __shfl(int(row.different_ground), r);
+    const bool valid = p < chunk && base + r < environments;
+    const bool pending = valid && !different && !pose.base_hit && candidates[i];
+    const unsigned active = __ballot(pending);
+    if (pending) {
+      const unsigned rank = __popc(active & ((1u << lane) - 1));
+      queue[total + rank] = {r * 16 + column, candidates[i]};
+    } else if (valid) {
+      flags[size_t(env) * count + offset + p] = different       ? Recheck
+                                                : pose.base_hit ? Hit
+                                                                : Clear;
     }
+    total += __popc(active);
+  }
+  __syncwarp();
+  for (unsigned i = lane; i < total; i += 32) {
+    const Candidate item = queue[i];
+    const GridRow target = rows[base + item.cell / 16];
+    const unsigned j = first_pose + item.cell % 16;
+    flags[size_t(target.environment) * count + offset + j] =
+        classify<Projected>(poses[j], scene, target.objects, item.mask);
   }
 #endif
 }
@@ -288,15 +301,15 @@ inline void check(const DeviceScene& ctx,
   Robot* poses = reinterpret_cast<Robot*>(storage.data());
   for (unsigned offset = 0; offset < count;) {
     const unsigned n = std::min(count - offset, capacity);
-    prepare<Projected><<<(n + 127) / 128, 128>>>(
+    prepare<Projected><<<2 * ((n + 31) / 32), 32>>>(
         TPL_FK_DOF ? q + size_t(offset) * TPL_FK_DOF : q, n, ctx.scene,
         ctx.sphere_scale, poses);
     cuda_check(cudaGetLastError(), "prepare collision grid");
     const size_t tiles =
         ((size_t(ctx.environment_count) + 15) / 16) * ((n + 15) / 16);
-    evaluate<Projected><<<(tiles + 3) / 4, 128>>>(
-        poses, ctx.scene, ctx.grid_obstacles.data(), count, n, offset,
-        ctx.environment_count, flags);
+    evaluate<Projected><<<tiles, 32>>>(poses, ctx.scene, ctx.grid_rows.data(),
+                                       ctx.grid_obstacles.data(), count, n,
+                                       offset, ctx.environment_count, flags);
     cuda_check(cudaGetLastError(), "evaluate collision grid");
     offset += n;
   }

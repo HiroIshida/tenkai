@@ -47,6 +47,12 @@ struct HostScene {
 };
 
 #if defined(__HIPCC__) && TPL_INDEX_OBJECTS
+struct GridRow {
+  Range objects;
+  uint32_t environment;
+  bool different_ground;
+};
+
 inline Sphere enclosing_object(const Pose& pose, double radius) {
   const float* r = pose.world_to_local;
   for (int i = 0; i < 3; ++i) {
@@ -179,6 +185,7 @@ struct DeviceScene {
 #if defined(__HIPCC__) && TPL_INDEX_OBJECTS
   float sphere_scale;
   DeviceBuffer<BroadObject> broad_objects;
+  DeviceBuffer<GridRow> grid_rows;
   DeviceBuffer<SphereKey> grid_obstacles;
   DeviceBuffer<ObstacleRange> broad_ranges;
 #endif
@@ -232,8 +239,8 @@ struct DeviceScene {
     for (size_t i = 0; i < host.spheres.count; ++i)
       measure(host.spheres.data[i]);
     std::vector<BroadObject> objects;
+    std::vector<ObstacleRange> ranges;
     if (host.boxes.count || host.cylinders.count) {
-      std::vector<ObstacleRange> ranges;
       ranges.reserve(environment_count);
       objects.reserve(host.boxes.count + host.spheres.count +
                       host.cylinders.count);
@@ -291,20 +298,52 @@ struct DeviceScene {
     // range.
     sphere_scale =
         ldexpf(1.f, int(fmaxf(-48.f, fminf(48.f, lattice_digits - exponent))));
-    if (environment_count >= 16) {
-      std::vector<SphereKey> keys;
-      const size_t count =
-          objects.empty() ? host.spheres.count : objects.size();
-      keys.reserve(count);
-      for (size_t i = 0; i < count; ++i)
-        keys.push_back(
-            objects.empty()
-                ? sphere_key<false>(host.spheres.data[i], 0.f, sphere_scale)
-                : sphere_key<true>(objects[i].bound, objects[i].half_height,
-                                   sphere_scale));
-      grid_obstacles.reserve(keys.size());
-      grid_obstacles.upload(keys.data(), keys.size());
+    if (environment_count >= 16)
+      pack_grid(host, objects, ranges);
+  }
+
+  void pack_grid(const HostScene& host,
+                 const std::vector<BroadObject>& objects,
+                 const std::vector<ObstacleRange>& ranges) {
+    std::vector<GridRow> rows;
+    rows.reserve(environment_count);
+    for (uint32_t i = 0; i < environment_count; ++i) {
+      const Environment& env = host.environments.data[i];
+      Range range = env.spheres;
+      if (!objects.empty()) {
+        range.offset = ranges[i].offset;
+        range.count += env.boxes.count + env.cylinders.count;
+      }
+      const bool different =
+          has_ground && host.grounds[i].height != host.grounds[0].height;
+      if (different)
+        range.count = 0;
+      rows.push_back({range, i, different});
     }
+    // A WMMA tile runs to the longest row. Break ties by the first shape
+    // to reduce divergence in the subsequent contact tests.
+    std::stable_sort(rows.begin(), rows.end(),
+                     [&](const GridRow& a, const GridRow& b) {
+                       if (a.objects.count != b.objects.count)
+                         return a.objects.count > b.objects.count;
+                       return !objects.empty() && a.objects.count &&
+                              objects[a.objects.offset].type <
+                                  objects[b.objects.offset].type;
+                     });
+    grid_rows.reserve(rows.size());
+    grid_rows.upload(rows.data(), rows.size());
+
+    std::vector<SphereKey> keys;
+    const size_t count = objects.empty() ? host.spheres.count : objects.size();
+    keys.reserve(count);
+    for (size_t i = 0; i < count; ++i)
+      keys.push_back(
+          objects.empty()
+              ? sphere_key<false>(host.spheres.data[i], 0.f, sphere_scale)
+              : sphere_key<true>(objects[i].bound, objects[i].half_height,
+                                 sphere_scale));
+    grid_obstacles.reserve(keys.size());
+    grid_obstacles.upload(keys.data(), keys.size());
   }
 #endif
 };

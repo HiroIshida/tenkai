@@ -429,7 +429,7 @@ def test_grid_finds_contacts_across_obstacle_mask_boundaries(
     q = np.array([[0.25, 0], [0.75, 0], [1.03125, 0], [2, 0]])
     scenes: list[list[sdf.CollisionObject]] = [[ground], [ground, other]]
     expected = [[0, 0, 0, 0], [1, 0, 0, 0]]
-    for index in (0, 31, 32, 33, 63, 64):
+    for index in (0, 15, 16, 17, 31, 32, 33, 63, 64):
         scenes.append([ground, *([other] * index), target])
         expected.append([int(index > 0), 1, 1, 0])
 
@@ -437,6 +437,39 @@ def test_grid_finds_contacts_across_obstacle_mask_boundaries(
         np.testing.assert_array_equal(
             checker.collisions(np.tile(q, (1024, 1))), np.tile(expected, (16, 1024))
         )
+
+
+@pytest.mark.gpu
+@pytest.mark.parametrize("links", [16, 32])
+def test_grid_keeps_last_link_contacts_across_tiles_and_pose_chunks(
+    tmp_path: Path, gpu_backend: Backend, gpu_arch: str, links: int
+) -> None:
+    urdf, spheres = robot_inputs(tmp_path)
+    fingers = "".join(
+        f'<link name="f{i}"/><joint name="j{i}" type="fixed">'
+        f'<parent link="tool"/><child link="f{i}"/></joint>'
+        for i in range(links)
+    )
+    urdf.write_text(urdf.read_text().replace("</robot>", fingers + "</robot>"))
+    spheres.write_text(
+        "collision_spheres:\n"
+        + "".join(f"  f{i}: {{spheres: [[0, 0, {i / 16}, 0.015625]]}}\n" for i in range(links))
+    )
+    model = build_collision(urdf, spheres, tmp_path / "build", backend=gpu_backend, arch=gpu_arch)
+    target = sdf.Sphere((0, 0, (links - 1) / 16), 1 / 64)
+    far = sdf.Sphere((1, 1, 0), 1 / 64)
+    ground = sdf.Ground(-1)
+    scenes: list[list[sdf.CollisionObject]] = [
+        [ground, target],
+        [ground],
+        [ground, *([far] * (links - 1)), target],
+    ] * 16
+    scenes.append([ground, target])
+    x = np.resize([0, 1 / 32, 1 / 8], 12289)
+    q = np.column_stack((x, np.zeros_like(x)))
+    with model.checker(scenes) as checker:
+        expected = np.array([target in scene for scene in scenes])[:, None] & (x <= 1 / 32)
+        np.testing.assert_array_equal(checker.collisions(q), expected)
 
 
 @pytest.mark.gpu

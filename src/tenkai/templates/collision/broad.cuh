@@ -13,7 +13,7 @@ namespace tenkai_f32 {
 #ifdef __HIPCC__
 constexpr int lattice_digits = 11;
 
-struct SphereKey {
+struct alignas(16) SphereKey {
   _Float16 xyzw[4];
   float bias;
   unsigned interval;
@@ -41,7 +41,7 @@ __host__ __device__ inline SphereKey sphere_key(Sphere s,
       r <= limit && h <= limit) {
     return {
         {_Float16(x), _Float16(y), _Float16(Projected ? 0.f : z), _Float16(r)},
-        x * x + y * y + (Projected ? 0.f : z * z) - r * r,
+        0.5f * (x * x + y * y + (Projected ? 0.f : z * z) - r * r),
         Projected ? height_interval(int(z), int(h)) : 0};
   }
   return {{}, -INFINITY, height_interval(0, limit)};

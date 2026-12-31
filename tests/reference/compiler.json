@@ -83,12 +83,12 @@
     "optimization": "none",
     "sha256": {
       "centers.cuh": "45d29e5eed254cac0cbdf9428c444cd58bad366da0a62d754d051428a21c70d0",
-      "collision.cuh": "abb6e8d733bcc215ab5e938e1261f5b336f5925f5c7513fc917e960d12c0d4e1",
+      "collision.cuh": "3e080582bd8abfb4a0c661c30f68e73e42c1477689a6bdd1921bd399e4b9b609",
       "collision/bindings.cuh": "21f582f32926be879a3c46b89c8000f9ab0755350b2542d79caf64415488b50c",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "f43818f4582b3b886313e5812740ca5b818a599f5b8c25cf7898230913aa679d",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "a49281228f91bb5171a3011a229d53d9b5384e7f3291767666ef5f8d6845609e",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "59056de75564c6112d3d72cd843ba7cf06d51cc2e1e451fb8863f816849346a8",
+      "collision_function.cuh": "df83f5a60e8d10d71d68ac4179580a269c9e8c0751d11bb67f25530850f5c6b3",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "af84f87fd1354dd08f68cd5c8b8beb9ee942327f1e1c2086166129f047af4285",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -100,7 +100,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -189,12 +189,12 @@
     "optimization": "none",
     "sha256": {
       "centers.cuh": "5e781f591072c06b8e8e2af6b9e08a0bc450a782e1fd584e0a1e656d68f14bf4",
-      "collision.cuh": "eb0baffcae270725688e961baa3fec861a37fcae0ad8120fb933fb19cca3f9de",
+      "collision.cuh": "c425a4320f2737192946214d79f85749dbe89817d01c6c064cb363200f58b57f",
       "collision/bindings.cuh": "21f582f32926be879a3c46b89c8000f9ab0755350b2542d79caf64415488b50c",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "f43818f4582b3b886313e5812740ca5b818a599f5b8c25cf7898230913aa679d",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "a49281228f91bb5171a3011a229d53d9b5384e7f3291767666ef5f8d6845609e",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "2ccf47cad3e16d4b764388e923954d933d1c4a705a7954bc2e2bec6e8db708e7",
+      "collision_function.cuh": "f1af75a206a1a7da6a453137f64ea69aefe11d0d26fe2d3a4de827340bd50b94",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "b7f985b815d450037d56788f3b6fd0b2c0d654ba518a38a586d197329f127dd6",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -206,7 +206,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -295,12 +295,12 @@
     "optimization": "none",
     "sha256": {
       "centers.cuh": "e79067e588921e732be28b8262f3a440b5f8ac34b66bfa1349c8656a8d9d85ac",
-      "collision.cuh": "869016cbc81771748362cd5df64f447ab4492a278b8a53ca2c2a6a6089cc8ca1",
+      "collision.cuh": "6d3db5245937620926dc46ce75561e870dca8b5b2b350e3c0f97bb6a2636d30c",
       "collision/bindings.cuh": "21f582f32926be879a3c46b89c8000f9ab0755350b2542d79caf64415488b50c",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "f43818f4582b3b886313e5812740ca5b818a599f5b8c25cf7898230913aa679d",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "a49281228f91bb5171a3011a229d53d9b5384e7f3291767666ef5f8d6845609e",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "836230a672759d0ebedb1815439446e76b567bdc73e962c61a8c579cb13aedd9",
+      "collision_function.cuh": "a148915664e3f21b0caccdcced64bbcc50a86bd079900bb68e00a98c5a1cc1ac",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "6a85d0828981f30258d83d0e0b7eb98ed09af999931fe8a51ee6c0feac03028e",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -312,7 +312,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -401,12 +401,12 @@
     "optimization": "basic",
     "sha256": {
       "centers.cuh": "528fc083f10c80ac6f1225fb5f11db84120689bf4dbc87c5076ee4f2f6545f21",
-      "collision.cuh": "0e9cf89e20dca14d58c36c22969b4ab5431aabcd3aed32549771098a3b956f33",
+      "collision.cuh": "aa7edac14c9daa3d2a13d7d08a38426ae03784f3f860942e8373b2b2d618f43b",
       "collision/bindings.cuh": "21f582f32926be879a3c46b89c8000f9ab0755350b2542d79caf64415488b50c",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "59e3a3df2d975809300198d555b9638cfdb4998485b2f9c30aafb2b1c1fc7aeb",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "fd45ef3816b396f04acde3eab1fb9e27a3a08abd86a23611a11450faaeeb8cc3",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "ecfae7d30a9468b90dfd5a345d5705dfa66590494099c4750ee433167403feaf",
+      "collision_function.cuh": "f60829467019524eba3d88002885b1346d5ef8eae9070d16927f40a6ca0d4ca5",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "e7f084db68e361c375fa6ba0aeaeb510872081cd958188d09f56d72ab4a9a93a",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -418,7 +418,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -507,12 +507,12 @@
     "optimization": "basic",
     "sha256": {
       "centers.cuh": "08c1c37101435db828ba2f480010f8e5193bb0fd12bf8687a39fe2f441b5b431",
-      "collision.cuh": "2e4c2993fc07f350923c3f8850c40e9538e1d25fd3ee088c6a1f99d3ddb6a15a",
+      "collision.cuh": "d9da5ccd3b0edf86eef563fd2bf3bc8b22d242342d016c031fe3fb615b67130f",
       "collision/bindings.cuh": "21f582f32926be879a3c46b89c8000f9ab0755350b2542d79caf64415488b50c",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "59e3a3df2d975809300198d555b9638cfdb4998485b2f9c30aafb2b1c1fc7aeb",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "fd45ef3816b396f04acde3eab1fb9e27a3a08abd86a23611a11450faaeeb8cc3",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "8ac9b41b28054997a686cee907115552c00b95dc7c3c009e2aa7d3aff852f482",
+      "collision_function.cuh": "d06a355d6336469d91f76329f94e625d4f9ee7f1feb5935175552ae2e109bcf9",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "ad2fda7092c88855d1d7c60501b7e7346efe4766595beeffaf7914b6920cd866",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -524,7 +524,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -613,12 +613,12 @@
     "optimization": "basic",
     "sha256": {
       "centers.cuh": "8a1f09b29b867e450c36b55da70bd49a04c9bf802989fa8078f19f8b3242a0ab",
-      "collision.cuh": "8b39aa2021ae1356a81151e62feb456521525b8e72a0299640a1a3e216ea2717",
+      "collision.cuh": "8d44d76802442ffae3db5eafc28fb1218d84dafff6975fd5f7af6bc40e946f39",
       "collision/bindings.cuh": "21f582f32926be879a3c46b89c8000f9ab0755350b2542d79caf64415488b50c",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "59e3a3df2d975809300198d555b9638cfdb4998485b2f9c30aafb2b1c1fc7aeb",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "fd45ef3816b396f04acde3eab1fb9e27a3a08abd86a23611a11450faaeeb8cc3",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "a83684db309622cd31a59d1d50803cc74396f5a2d68f2362cf284bcceab7fa4c",
+      "collision_function.cuh": "9c143de192ebb0a88303a2a182faba7c9093eb89d6fcfb3ba3819aedd1e22f77",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "9869c88d17bb77e0c213848692f8dad09dae668474269d049813bd7cd14c16ba",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -630,7 +630,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -719,12 +719,12 @@
     "optimization": "algebraic",
     "sha256": {
       "centers.cuh": "2608ab0795b7835ecc8b7c1549993d6ae3cbce2f83b8450494b91318330e82fc",
-      "collision.cuh": "e084ab733dc0f676a7d2ed001acf8fe4b7edc7f374fb4cdc71102f86ba8ad10a",
+      "collision.cuh": "f8a6931ec2a26f3b4b2db7b2740aace76dedd944ff84f2744e0659e69cdadd74",
       "collision/bindings.cuh": "21f582f32926be879a3c46b89c8000f9ab0755350b2542d79caf64415488b50c",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "3761886373b3b784ffb0f2b30133b2276e513eb1b27e1c5ab717d05ddc3acd2b",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "8d3cbad8e75777d6dd5286c726b6c83fed4b005cbe80070c4f091fe4d69e536a",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "5d1e44030c17189ac1f2e2829ab8301e75dd8ce9eea164868363b88438b60d89",
+      "collision_function.cuh": "f73ab14a5887cdcc2a01907d9b5c1986b30a26b9280053de8dbdaa1a9ae1332f",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "24278d155c9d51b023a4b1d295d3b7ed28f76988575976c23ad44fabff50ee04",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -736,7 +736,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -825,12 +825,12 @@
     "optimization": "algebraic",
     "sha256": {
       "centers.cuh": "41cb846a22614ebc50ccbbd13d80cb884a1436951926268b87bb240bb7435447",
-      "collision.cuh": "460276e5bae62b774a612cb18d03f96112d87cf2427ee35701f207097d2b34a8",
+      "collision.cuh": "4d64e689fd0a623f96a074489474aa4e4d1454f546e554237b5338965d9b7495",
       "collision/bindings.cuh": "21f582f32926be879a3c46b89c8000f9ab0755350b2542d79caf64415488b50c",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "3761886373b3b784ffb0f2b30133b2276e513eb1b27e1c5ab717d05ddc3acd2b",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "8d3cbad8e75777d6dd5286c726b6c83fed4b005cbe80070c4f091fe4d69e536a",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "ffbf6e86db8619fca84a2f200a3239c8cc6a7e9f1bfc15e86e90d9bfa89fce34",
+      "collision_function.cuh": "d52b831ea3d1f0e79fdad99b9bf691f14d500160cb7c98dcd234b1f48866d9dd",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "17c383657404509187df5e28568489c83eda80e26726ad32f93f13ba467e3657",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -842,7 +842,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -931,12 +931,12 @@
     "optimization": "algebraic",
     "sha256": {
       "centers.cuh": "9e78bfe2368f5ea00e375229e49861a5ede94dac71b727cc434a48358243132e",
-      "collision.cuh": "7467ecc2107f02349caa9fee8c48ccbf1a8b6198906d60ba88e5083e62cf1a09",
+      "collision.cuh": "400f161e18d3f5ac60ee15d09feb7e7be195f0f16bcd16d06c68250d455b0e1c",
       "collision/bindings.cuh": "21f582f32926be879a3c46b89c8000f9ab0755350b2542d79caf64415488b50c",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "3761886373b3b784ffb0f2b30133b2276e513eb1b27e1c5ab717d05ddc3acd2b",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "8d3cbad8e75777d6dd5286c726b6c83fed4b005cbe80070c4f091fe4d69e536a",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "2a4355d98034331d3731a96c4917122fd553cb880848f62e4ca919d964f1b881",
+      "collision_function.cuh": "c84a9d4252c485d18132f78bcd7cb4a6cd5d76c18bd9b3bf96efdee2cd89dd9d",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "8ffbd756f7f2b8822db289fab5bfff35b3f19f3be305b88872e00e6a9d72e215",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -948,7 +948,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "596929a73cd6c256a6ae9318faf2b05662f5c75aadaeda1f6a0532fbf4dc143a",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "assets/fetch/collision.yaml",
     "urdf": "assets/fetch/fetch.urdf"
@@ -990,12 +990,12 @@
     "optimization": "none",
     "sha256": {
       "centers.cuh": "7fb14a4099bb7f9363f5fac9313140dfc57167d47a7383076c88d95b89372743",
-      "collision.cuh": "1dea9aad2251809f8ce88045d62d2aabc98775ce8f83df07bfaf2af02a1a4d20",
+      "collision.cuh": "cd2542ca4ac4836b5130a4accd3fcca122713959fc12ebfead43119490e7ae2f",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "4a4832be6eb5605790c812f6f36d7ba791a456e9890022192dec8a409367bb6a",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "4b91285e67ab2b502a74c3bccbbe222b41a541081f221793001dd52d60c1fc52",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "ab438d6c062695a2e1a376921df192de84207aeef0e6aa6a91907073bbb161e4",
+      "collision_function.cuh": "74ba210b57d5b3fc0817d68df903269f79f335f5e5a344052bb21de5e45c6d16",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "48e6c6fa77e1dc9de85ca5c8d220ef0f33384f20bf7fd2e030e1c0b7c52a9f7a",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1007,7 +1007,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1049,12 +1049,12 @@
     "optimization": "none",
     "sha256": {
       "centers.cuh": "934f4f21b935346050abd347d20dfc0e275de2e97be12dd38486ec38fbcbde0a",
-      "collision.cuh": "807b5bfabd8bc236613c94b8ffd3651410ec53fdda25d41fa04517189504e52a",
+      "collision.cuh": "ecc93e37f2222272e887018d0e9308483bf5e200eee566e12bdc6336455f7c3d",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "4a4832be6eb5605790c812f6f36d7ba791a456e9890022192dec8a409367bb6a",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "4b91285e67ab2b502a74c3bccbbe222b41a541081f221793001dd52d60c1fc52",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "c769bcb626e34fb3c6d72b6067e6633799bb2b063294c1fe92a296c46f13fc24",
+      "collision_function.cuh": "fbb93f035a5952ece9158e19eeadb5b3edce3a71cdb7c8298be60f0c44760d52",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "7983a9fb04d901f0cc0eec08153dd9d1c889f2cdaae6bee9418a45522732b795",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1066,7 +1066,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1108,12 +1108,12 @@
     "optimization": "none",
     "sha256": {
       "centers.cuh": "d4c6356c3fddf7567f50b0b173bf3a77ad690c281efabeb7cf1c28fe263e09a0",
-      "collision.cuh": "0df481d33b5ff660dff75cd06cce5b5deacc39ec3efdeffb20a0b1fd33dfc00f",
+      "collision.cuh": "83c6033133d8bd0f209fa194b11d064fc21e5e61d9f8b3051c8036485a371e5e",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "4a4832be6eb5605790c812f6f36d7ba791a456e9890022192dec8a409367bb6a",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "4b91285e67ab2b502a74c3bccbbe222b41a541081f221793001dd52d60c1fc52",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "fa9fca7ec30401dd2dc3a64e3d09580b031c1c728f1276e8b9a8753b38855471",
+      "collision_function.cuh": "af6f4e73c2fba6004e1146665df4ab336411e00ee9056e52ca3f75160dfd7214",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "14abb622a846098b28b0890a74e54b28684157bb2c970c0368d130fb718b588e",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1125,7 +1125,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1167,12 +1167,12 @@
     "optimization": "basic",
     "sha256": {
       "centers.cuh": "bcdcab0e23a5233581900a8b538dce4f3f80a06e327039733797a73936ccd91d",
-      "collision.cuh": "204690553c08301fa98c4f552873a91d5450c54a71df7f3a286a02010bc5bd07",
+      "collision.cuh": "6768185fcf6f0bc0edab1d36df19d6514f66c2e3f083d44db4f28e84123baea4",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "98f2991d05d8b2e20d5a857e8674a635a26acc1c1be94a75fe8bacd19e37b4d7",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "6f856b2740675f11c1440fcc75247fd4821d6774a7d1fd27a8dec94c911909d9",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "134195227204baa4be980624233a7d581fcc7504d58dc390b29f745783caa087",
+      "collision_function.cuh": "164998b0b37e0cb4b3b9f61422a7340fe274f67a8fe69d3703a487380b82a1dc",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "5a05c40ef23a1c39e88d6dae2ca130a8a7bc1742a413570ac30b966ad1fe0129",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1184,7 +1184,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1226,12 +1226,12 @@
     "optimization": "basic",
     "sha256": {
       "centers.cuh": "51a4f75ee54f3127d4c5bde28665dafab1774a8d0fafe6d3b42853d6ff782429",
-      "collision.cuh": "6b1ae6f8db4389efc4f4935181389cd6cee9149b372599a1b7bf57c2539ababb",
+      "collision.cuh": "7668c6de69021c27fd180c30ac31e15bc95882f13c591030ac79694825efee65",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "98f2991d05d8b2e20d5a857e8674a635a26acc1c1be94a75fe8bacd19e37b4d7",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "6f856b2740675f11c1440fcc75247fd4821d6774a7d1fd27a8dec94c911909d9",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "a6c67bcbebbb32d81db3921e09cb7e30a3c05ce4ea1299c154b536f5aa7d87c9",
+      "collision_function.cuh": "938d4546a7b5f42aace950b3ca9754ddb4dfe8bad841b52c7cf6085089afaaaf",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "80a37df63e8a6b60b62991ab952b8b703d221659e22693aa5ea201d5efee8fec",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1243,7 +1243,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1285,12 +1285,12 @@
     "optimization": "basic",
     "sha256": {
       "centers.cuh": "4232288c97b50ebe034b7e955c6b9a0dd2b713d026f93a589235d1e52583bba6",
-      "collision.cuh": "22d16bf75466552eee0b999fcbe64a67283c4e3396bd6958daedf201467a40f6",
+      "collision.cuh": "fef70d4dd81bba360f9dca0004567722bc066d08d0e29d801c41b4c0ad6c4ca3",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "98f2991d05d8b2e20d5a857e8674a635a26acc1c1be94a75fe8bacd19e37b4d7",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "6f856b2740675f11c1440fcc75247fd4821d6774a7d1fd27a8dec94c911909d9",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "fea340a13b7b783095c3ca5b68ece48f37365f9871ee4b7a641116ddb22e29b0",
+      "collision_function.cuh": "dadb6f54b4038d55d73891be450d636da04e2a14e06a3004b8917dcb2d6ddb8d",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "b9c01df5595df811b5ed1c56254c69b892311f073c469bb0de5483613b9adef7",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1302,7 +1302,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1344,12 +1344,12 @@
     "optimization": "algebraic",
     "sha256": {
       "centers.cuh": "1db62be1d6972a603a95a53df24b5777d40660c1a0e2015ba1b954044a74d188",
-      "collision.cuh": "20879874795da49ec78acbac0cc37ee4a70fdaef1495d6fa5952e7a0c5f64127",
+      "collision.cuh": "f61af763ab106ffbe4cd1b5ed6483a35c6a17876579707004d0e5ede74dfeaf4",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "4f62c4b3addf65f49bc5f52e354aa4c1c5ffd8e4b09f222612613936eff2e009",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "8c985d053672867e4d3730832947e9a9b9d6cfccfaa9f0d987ea5e8b9b35d367",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "600b95e62752ef9a13bc99e4714965fdcd61feb929b9337359ea8298a0c53ffb",
+      "collision_function.cuh": "fd01e083bb58ec8f4c88a2211d589ae002bde89a959963199d9dda4d619f5b3f",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "6fca36f7eb337479271441e2cc5803ed9bbefa504cdc2f161fafd1834553bb0b",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1361,7 +1361,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1403,12 +1403,12 @@
     "optimization": "algebraic",
     "sha256": {
       "centers.cuh": "d5513d923697c3dc6adab45fbbf79a4a8346aa0dd6d8a7197035b6c9c0baf0a7",
-      "collision.cuh": "8aa0b184830ac224a44d795b32749f3ad6d4966e254ea0e6c1289dca598cb37c",
+      "collision.cuh": "63f74dd930cee91bc2233bc65becb73640a84bf77ebdd27eafccef5e75622efe",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "4f62c4b3addf65f49bc5f52e354aa4c1c5ffd8e4b09f222612613936eff2e009",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "8c985d053672867e4d3730832947e9a9b9d6cfccfaa9f0d987ea5e8b9b35d367",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "8aff79c0b93e38a6ccc673926bef34b39cdef9f81cfc8c1c1523f61884746740",
+      "collision_function.cuh": "ffea8daa72830c5d84c61544ed594fe06c99043dc50daad13ab60fe8bcae9478",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "cbd9ba1ce1a6fae3c89555d50938a8b9907d18b2ec452f1b8c530601e8133e72",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1420,7 +1420,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1462,12 +1462,12 @@
     "optimization": "algebraic",
     "sha256": {
       "centers.cuh": "e83981e9dfd811df7d718372c278a0f2b76e3b54620e820048a6dda92cb5ae30",
-      "collision.cuh": "da8efbdbd1097743b946adf6994a71fded93ee604580bb8a99d7d473cc61c0a1",
+      "collision.cuh": "23ed7ce4a7abee711a317c62282fcb99466f456b830fdbe2cb74fbd8c4b7952c",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "4f62c4b3addf65f49bc5f52e354aa4c1c5ffd8e4b09f222612613936eff2e009",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "8c985d053672867e4d3730832947e9a9b9d6cfccfaa9f0d987ea5e8b9b35d367",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "b69c0585a39722d0f53a35cfe1b1b0060bc2aa385fdba9a1b721a9c8087031a3",
+      "collision_function.cuh": "a5e6b96c45cf32a4898c59656ee0f840c6dbc0952558929626890ae4cc45b9c7",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "cf3f11234668599fa7144e7f0234a361659b4fd3ea52ed89a7d36f079c2b5128",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1479,7 +1479,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "ddcbf2b3232e9e5438e565ca3376ee080e5dbc1836e6ec4e85f37b620cb83b6d",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/chain.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1515,12 +1515,12 @@
     "optimization": "none",
     "sha256": {
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "7f76eee606d82e8407cdd18406bb533e126716afb0e0f00fcd21830fda5eaaf5",
+      "collision.cuh": "de1b69ec2898032e93c34e2a78e53c44b0104a1d1dc2c37096d9685c4dd1a3f5",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "a70f562f6ee4f977cf340213ec238321c7c7f04314a0acf84137e9c48f93ef00",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "9ddc90e53915fe8bce535ea6082d06bd7c347b28d314d36511e61e39c0dfe0db",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "beb2f8d1932eab2cf57e6f0e82d2b5afffc2e04afbfe2b67e9cab79406f21ca5",
+      "collision_function.cuh": "0ba69f2f5aa3bec7b7b685afd181bf3192fd14ab84265907a1f3bcbab2b94ee8",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "48e6c6fa77e1dc9de85ca5c8d220ef0f33384f20bf7fd2e030e1c0b7c52a9f7a",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1532,7 +1532,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1568,12 +1568,12 @@
     "optimization": "none",
     "sha256": {
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "7f76eee606d82e8407cdd18406bb533e126716afb0e0f00fcd21830fda5eaaf5",
+      "collision.cuh": "de1b69ec2898032e93c34e2a78e53c44b0104a1d1dc2c37096d9685c4dd1a3f5",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "a70f562f6ee4f977cf340213ec238321c7c7f04314a0acf84137e9c48f93ef00",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "9ddc90e53915fe8bce535ea6082d06bd7c347b28d314d36511e61e39c0dfe0db",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "beb2f8d1932eab2cf57e6f0e82d2b5afffc2e04afbfe2b67e9cab79406f21ca5",
+      "collision_function.cuh": "0ba69f2f5aa3bec7b7b685afd181bf3192fd14ab84265907a1f3bcbab2b94ee8",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "7983a9fb04d901f0cc0eec08153dd9d1c889f2cdaae6bee9418a45522732b795",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1585,7 +1585,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1621,12 +1621,12 @@
     "optimization": "none",
     "sha256": {
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "7f76eee606d82e8407cdd18406bb533e126716afb0e0f00fcd21830fda5eaaf5",
+      "collision.cuh": "de1b69ec2898032e93c34e2a78e53c44b0104a1d1dc2c37096d9685c4dd1a3f5",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "a70f562f6ee4f977cf340213ec238321c7c7f04314a0acf84137e9c48f93ef00",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "9ddc90e53915fe8bce535ea6082d06bd7c347b28d314d36511e61e39c0dfe0db",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "beb2f8d1932eab2cf57e6f0e82d2b5afffc2e04afbfe2b67e9cab79406f21ca5",
+      "collision_function.cuh": "0ba69f2f5aa3bec7b7b685afd181bf3192fd14ab84265907a1f3bcbab2b94ee8",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "14abb622a846098b28b0890a74e54b28684157bb2c970c0368d130fb718b588e",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1638,7 +1638,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1674,12 +1674,12 @@
     "optimization": "basic",
     "sha256": {
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "7f76eee606d82e8407cdd18406bb533e126716afb0e0f00fcd21830fda5eaaf5",
+      "collision.cuh": "de1b69ec2898032e93c34e2a78e53c44b0104a1d1dc2c37096d9685c4dd1a3f5",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "a70f562f6ee4f977cf340213ec238321c7c7f04314a0acf84137e9c48f93ef00",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "9ddc90e53915fe8bce535ea6082d06bd7c347b28d314d36511e61e39c0dfe0db",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "beb2f8d1932eab2cf57e6f0e82d2b5afffc2e04afbfe2b67e9cab79406f21ca5",
+      "collision_function.cuh": "0ba69f2f5aa3bec7b7b685afd181bf3192fd14ab84265907a1f3bcbab2b94ee8",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "5a05c40ef23a1c39e88d6dae2ca130a8a7bc1742a413570ac30b966ad1fe0129",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1691,7 +1691,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1727,12 +1727,12 @@
     "optimization": "basic",
     "sha256": {
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "7f76eee606d82e8407cdd18406bb533e126716afb0e0f00fcd21830fda5eaaf5",
+      "collision.cuh": "de1b69ec2898032e93c34e2a78e53c44b0104a1d1dc2c37096d9685c4dd1a3f5",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "a70f562f6ee4f977cf340213ec238321c7c7f04314a0acf84137e9c48f93ef00",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "9ddc90e53915fe8bce535ea6082d06bd7c347b28d314d36511e61e39c0dfe0db",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "beb2f8d1932eab2cf57e6f0e82d2b5afffc2e04afbfe2b67e9cab79406f21ca5",
+      "collision_function.cuh": "0ba69f2f5aa3bec7b7b685afd181bf3192fd14ab84265907a1f3bcbab2b94ee8",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "80a37df63e8a6b60b62991ab952b8b703d221659e22693aa5ea201d5efee8fec",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1744,7 +1744,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1780,12 +1780,12 @@
     "optimization": "basic",
     "sha256": {
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "7f76eee606d82e8407cdd18406bb533e126716afb0e0f00fcd21830fda5eaaf5",
+      "collision.cuh": "de1b69ec2898032e93c34e2a78e53c44b0104a1d1dc2c37096d9685c4dd1a3f5",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "a70f562f6ee4f977cf340213ec238321c7c7f04314a0acf84137e9c48f93ef00",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "9ddc90e53915fe8bce535ea6082d06bd7c347b28d314d36511e61e39c0dfe0db",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "beb2f8d1932eab2cf57e6f0e82d2b5afffc2e04afbfe2b67e9cab79406f21ca5",
+      "collision_function.cuh": "0ba69f2f5aa3bec7b7b685afd181bf3192fd14ab84265907a1f3bcbab2b94ee8",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "b9c01df5595df811b5ed1c56254c69b892311f073c469bb0de5483613b9adef7",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1797,7 +1797,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1833,12 +1833,12 @@
     "optimization": "algebraic",
     "sha256": {
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "7f76eee606d82e8407cdd18406bb533e126716afb0e0f00fcd21830fda5eaaf5",
+      "collision.cuh": "de1b69ec2898032e93c34e2a78e53c44b0104a1d1dc2c37096d9685c4dd1a3f5",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "a70f562f6ee4f977cf340213ec238321c7c7f04314a0acf84137e9c48f93ef00",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "9ddc90e53915fe8bce535ea6082d06bd7c347b28d314d36511e61e39c0dfe0db",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "beb2f8d1932eab2cf57e6f0e82d2b5afffc2e04afbfe2b67e9cab79406f21ca5",
+      "collision_function.cuh": "0ba69f2f5aa3bec7b7b685afd181bf3192fd14ab84265907a1f3bcbab2b94ee8",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "6fca36f7eb337479271441e2cc5803ed9bbefa504cdc2f161fafd1834553bb0b",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1850,7 +1850,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1886,12 +1886,12 @@
     "optimization": "algebraic",
     "sha256": {
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "7f76eee606d82e8407cdd18406bb533e126716afb0e0f00fcd21830fda5eaaf5",
+      "collision.cuh": "de1b69ec2898032e93c34e2a78e53c44b0104a1d1dc2c37096d9685c4dd1a3f5",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "a70f562f6ee4f977cf340213ec238321c7c7f04314a0acf84137e9c48f93ef00",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "9ddc90e53915fe8bce535ea6082d06bd7c347b28d314d36511e61e39c0dfe0db",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "beb2f8d1932eab2cf57e6f0e82d2b5afffc2e04afbfe2b67e9cab79406f21ca5",
+      "collision_function.cuh": "0ba69f2f5aa3bec7b7b685afd181bf3192fd14ab84265907a1f3bcbab2b94ee8",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "cbd9ba1ce1a6fae3c89555d50938a8b9907d18b2ec452f1b8c530601e8133e72",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1903,7 +1903,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1939,12 +1939,12 @@
     "optimization": "algebraic",
     "sha256": {
       "centers.cuh": "352e940ab836130bc4d9e2a3339c58241efce620adf90b9d02de7ddf2587b1c4",
-      "collision.cuh": "7f76eee606d82e8407cdd18406bb533e126716afb0e0f00fcd21830fda5eaaf5",
+      "collision.cuh": "de1b69ec2898032e93c34e2a78e53c44b0104a1d1dc2c37096d9685c4dd1a3f5",
       "collision/bindings.cuh": "66795b486fc0ffda3aa32b67e9c0ebb70f321b1321e94d31c1bae2d14aebd125",
-      "collision/broad.cuh": "244760308f5e9cc0cf80aa86b3314bfec5b53bddd1d80fe2ea7dbd7d3f6ed002",
-      "collision/grid.cuh": "a70f562f6ee4f977cf340213ec238321c7c7f04314a0acf84137e9c48f93ef00",
+      "collision/broad.cuh": "e06424c8f24ad912b60946c263981a23e047179538ddc0a89078edea71ab04fc",
+      "collision/grid.cuh": "9ddc90e53915fe8bce535ea6082d06bd7c347b28d314d36511e61e39c0dfe0db",
       "collision/sdf.cuh": "4e44e7beb6f1e979573fa6d944a931c0978adda9927374f26c6af3888288c24f",
-      "collision_function.cuh": "beb2f8d1932eab2cf57e6f0e82d2b5afffc2e04afbfe2b67e9cab79406f21ca5",
+      "collision_function.cuh": "0ba69f2f5aa3bec7b7b685afd181bf3192fd14ab84265907a1f3bcbab2b94ee8",
       "device_buffer.cuh": "771e786a1425ed3ee1aa94e57fc60b427fb1c516fde360f24f587abdc01f0653",
       "fk.cuh": "cf3f11234668599fa7144e7f0234a361659b4fd3ea52ed89a7d36f079c2b5128",
       "rrt/bindings.cu": "6948da1f565872641e198caa9d7d3870dd39502c3b0bfe3580a57addf50d5c0f",
@@ -1956,7 +1956,7 @@
       "rrt/rrtc.cuh": "c77028722355545ce83c1298a11f4739ef7dcce91e83488d7dfab50ae6f1e594",
       "rrt/shortcut.cuh": "3b30b2518331e0a5cf95aa232068de1b38a7b01022b58d220eab606dda7fc590",
       "rrt/types.hpp": "f00db951b8d9df4265ed7b4f1afd15029c2719d541c55b476bbb301355be71e6",
-      "scene.cuh": "6aa46c363da383b08b3f487185fc2addbc7752ab5ea7e98b5752ef0ce3e4f474"
+      "scene.cuh": "8df753109977996b976a014855e2a4dcd8af342420b70c889084b981d4ee0b7d"
     },
     "spheres": "tests/fixtures/compiler/empty.yaml",
     "urdf": "tests/fixtures/fk_chain.urdf"
@@ -1980,8 +1980,8 @@
     "optimization": "none",
     "sha256": {
       "centers.cuh": "4335953b68d239f4c2ae25981da26c3e6c7566943dadba356776ccbed63476dd",
-      "collision.cuh": "b8e88d9c220afb87a524be4f5416f28e3576dd084ed3a58388b83cc4210d0cbf",
-      "collision_function.cuh": "1e645e2e4bb1cff3323d0ec663a6dc83e1064e1fe5cced73dca3e7bfaa1d5a01",
+      "collision.cuh": "0f8ae89a8cbfe3be1761823755e2cad56970292c59d95456898cf8a257c64902",
+      "collision_function.cuh": "affc4bd6f7cec130099033d06d80009c577ffba0ca7ff81fbb5773055415e47e",
       "fk.cuh": "495cd14dd5b952f789c30054efe73fbf11d4d3095b8be2c72382d08b1699f1d8"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
@@ -2006,8 +2006,8 @@
     "optimization": "none",
     "sha256": {
       "centers.cuh": "7f711c29fa3bfc6b2f5ccd0b1a65c4887bfca58e07e9fb74d159c5cb00a127b4",
-      "collision.cuh": "b8e88d9c220afb87a524be4f5416f28e3576dd084ed3a58388b83cc4210d0cbf",
-      "collision_function.cuh": "1e645e2e4bb1cff3323d0ec663a6dc83e1064e1fe5cced73dca3e7bfaa1d5a01",
+      "collision.cuh": "0f8ae89a8cbfe3be1761823755e2cad56970292c59d95456898cf8a257c64902",
+      "collision_function.cuh": "affc4bd6f7cec130099033d06d80009c577ffba0ca7ff81fbb5773055415e47e",
       "fk.cuh": "4f2ae4fbfa0dfb058582423af26f7a324f2865969dc437e8ac5315cf06233126"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
@@ -2032,8 +2032,8 @@
     "optimization": "none",
     "sha256": {
       "centers.cuh": "e43f643935d6d9d05f7abcce173f96136d965e2c8ab3332b47c4fd9ea058418a",
-      "collision.cuh": "b8e88d9c220afb87a524be4f5416f28e3576dd084ed3a58388b83cc4210d0cbf",
-      "collision_function.cuh": "1e645e2e4bb1cff3323d0ec663a6dc83e1064e1fe5cced73dca3e7bfaa1d5a01",
+      "collision.cuh": "0f8ae89a8cbfe3be1761823755e2cad56970292c59d95456898cf8a257c64902",
+      "collision_function.cuh": "affc4bd6f7cec130099033d06d80009c577ffba0ca7ff81fbb5773055415e47e",
       "fk.cuh": "4f2ae4fbfa0dfb058582423af26f7a324f2865969dc437e8ac5315cf06233126"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
@@ -2058,8 +2058,8 @@
     "optimization": "basic",
     "sha256": {
       "centers.cuh": "bb60a6174d15d0234eed44e7f401bb67a590af9ed0369b1e01340246c2644716",
-      "collision.cuh": "6a03ccb3fd8a0e29d0204e4dc193651f948aaf6843d6f1f7606d1598fffab857",
-      "collision_function.cuh": "7f78ab14d33629adc0b36ef2880b5243bc0b911b6e88a102b3f0bb6fe139df4b",
+      "collision.cuh": "069c611c06ddf983268928d231e7ea60acc1d78cb1fe2ba4c87d4764a3882684",
+      "collision_function.cuh": "25bc5c2b71ddaf1a5638218840212d27f57a0d689a030da634eb932c5db454d5",
       "fk.cuh": "495cd14dd5b952f789c30054efe73fbf11d4d3095b8be2c72382d08b1699f1d8"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
@@ -2084,8 +2084,8 @@
     "optimization": "basic",
     "sha256": {
       "centers.cuh": "15d84ec651dd6bc8a5d65387dbc8836432f649db45027e8bb424a0ab273af269",
-      "collision.cuh": "6a03ccb3fd8a0e29d0204e4dc193651f948aaf6843d6f1f7606d1598fffab857",
-      "collision_function.cuh": "7f78ab14d33629adc0b36ef2880b5243bc0b911b6e88a102b3f0bb6fe139df4b",
+      "collision.cuh": "069c611c06ddf983268928d231e7ea60acc1d78cb1fe2ba4c87d4764a3882684",
+      "collision_function.cuh": "25bc5c2b71ddaf1a5638218840212d27f57a0d689a030da634eb932c5db454d5",
       "fk.cuh": "4f2ae4fbfa0dfb058582423af26f7a324f2865969dc437e8ac5315cf06233126"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
@@ -2110,8 +2110,8 @@
     "optimization": "basic",
     "sha256": {
       "centers.cuh": "cd6b885d4336f31e97b9a0717ad54db2e6bde412e92d8beab3d8e32f467c0127",
-      "collision.cuh": "6a03ccb3fd8a0e29d0204e4dc193651f948aaf6843d6f1f7606d1598fffab857",
-      "collision_function.cuh": "7f78ab14d33629adc0b36ef2880b5243bc0b911b6e88a102b3f0bb6fe139df4b",
+      "collision.cuh": "069c611c06ddf983268928d231e7ea60acc1d78cb1fe2ba4c87d4764a3882684",
+      "collision_function.cuh": "25bc5c2b71ddaf1a5638218840212d27f57a0d689a030da634eb932c5db454d5",
       "fk.cuh": "4f2ae4fbfa0dfb058582423af26f7a324f2865969dc437e8ac5315cf06233126"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
@@ -2136,8 +2136,8 @@
     "optimization": "algebraic",
     "sha256": {
       "centers.cuh": "bb60a6174d15d0234eed44e7f401bb67a590af9ed0369b1e01340246c2644716",
-      "collision.cuh": "6a03ccb3fd8a0e29d0204e4dc193651f948aaf6843d6f1f7606d1598fffab857",
-      "collision_function.cuh": "7f78ab14d33629adc0b36ef2880b5243bc0b911b6e88a102b3f0bb6fe139df4b",
+      "collision.cuh": "069c611c06ddf983268928d231e7ea60acc1d78cb1fe2ba4c87d4764a3882684",
+      "collision_function.cuh": "25bc5c2b71ddaf1a5638218840212d27f57a0d689a030da634eb932c5db454d5",
       "fk.cuh": "495cd14dd5b952f789c30054efe73fbf11d4d3095b8be2c72382d08b1699f1d8"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
@@ -2162,8 +2162,8 @@
     "optimization": "algebraic",
     "sha256": {
       "centers.cuh": "15d84ec651dd6bc8a5d65387dbc8836432f649db45027e8bb424a0ab273af269",
-      "collision.cuh": "6a03ccb3fd8a0e29d0204e4dc193651f948aaf6843d6f1f7606d1598fffab857",
-      "collision_function.cuh": "7f78ab14d33629adc0b36ef2880b5243bc0b911b6e88a102b3f0bb6fe139df4b",
+      "collision.cuh": "069c611c06ddf983268928d231e7ea60acc1d78cb1fe2ba4c87d4764a3882684",
+      "collision_function.cuh": "25bc5c2b71ddaf1a5638218840212d27f57a0d689a030da634eb932c5db454d5",
       "fk.cuh": "4f2ae4fbfa0dfb058582423af26f7a324f2865969dc437e8ac5315cf06233126"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
@@ -2188,8 +2188,8 @@
     "optimization": "algebraic",
     "sha256": {
       "centers.cuh": "cd6b885d4336f31e97b9a0717ad54db2e6bde412e92d8beab3d8e32f467c0127",
-      "collision.cuh": "6a03ccb3fd8a0e29d0204e4dc193651f948aaf6843d6f1f7606d1598fffab857",
-      "collision_function.cuh": "7f78ab14d33629adc0b36ef2880b5243bc0b911b6e88a102b3f0bb6fe139df4b",
+      "collision.cuh": "069c611c06ddf983268928d231e7ea60acc1d78cb1fe2ba4c87d4764a3882684",
+      "collision_function.cuh": "25bc5c2b71ddaf1a5638218840212d27f57a0d689a030da634eb932c5db454d5",
       "fk.cuh": "4f2ae4fbfa0dfb058582423af26f7a324f2865969dc437e8ac5315cf06233126"
     },
     "spheres": "tests/fixtures/compiler/fixed.yaml",
